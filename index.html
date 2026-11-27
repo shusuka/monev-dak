@@ -436,6 +436,11 @@
     transition: border-color .2s ease, box-shadow .25s ease, transform .2s ease, background .2s ease; }
   .akun-kartu:hover { border-color: #d1d5db; transform: translateY(-1px); }
   .akun-kartu:focus-visible { outline: 2px solid #F09819; outline-offset: 2px; }
+  /* Tombol hapus kecil di sebelah kartu akun tersimpan. */
+  .akun-lupakan { display: flex; height: 44px; width: 44px; flex-shrink: 0; align-items: center; justify-content: center;
+    border-radius: .9rem; color: #9ca3af; transition: background-color .15s, color .15s; }
+  .akun-lupakan:hover { background: #fef2f2; color: #dc2626; }
+  .akun-lupakan:focus-visible { outline: 2px solid #F09819; outline-offset: 2px; }
   .akun-kartu[aria-checked="true"] { border-color: #F09819; background: #fff8ef; box-shadow: 0 10px 26px -14px rgba(240,152,25,.75); }
   .akun-avatar { display: flex; height: 38px; width: 38px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px;
     font-size: 13px; font-weight: 600; color: #fff; background: linear-gradient(135deg, #FF512F, #F09819); }
@@ -672,6 +677,9 @@
 
       <!-- ══ MASUK ══ -->
       <form id="formMasuk" class="relative z-20 mb-auto mt-4 space-y-3" autocomplete="on" novalidate>
+        <!-- Akun yang pernah disimpan di perangkat ini (localStorage, tanpa kata sandi). -->
+        <div id="mkTersimpan" class="hidden"></div>
+
         <!-- Pemda: pilih daerah, lalu pilih nama dari akun yang pernah dibuat
              di daerah itu. Email tidak perlu diingat; yang diketik cuma sandi. -->
         <div id="mkModeNama" class="space-y-3">
@@ -737,6 +745,11 @@
           </button>
         </div>
         </div></div><!-- /mkSandiWadah -->
+
+        <label class="flex min-h-[44px] cursor-pointer items-center gap-2.5 pl-2 text-[13px] text-gray-600">
+          <input id="mkSimpan" type="checkbox" class="h-[18px] w-[18px] shrink-0 accent-gray-900" />
+          <span>Simpan akun di perangkat ini <span class="text-gray-400">(tanpa kata sandi)</span></span>
+        </label>
 
         <p id="errMasuk" class="hidden pl-2 pt-1 text-[13px] font-medium text-red-500"></p>
         <p id="okMasuk" class="hidden pl-2 pt-1 text-[13px] font-medium text-emerald-600"></p>
@@ -1763,6 +1776,7 @@ async function go(view) {
 
   const el = $('#view-' + view);
   if (el) { el.classList.remove('hidden'); if (view === 'login' || view === 'adminlogin') el.classList.add('flex'); }
+  if (view === 'login') tampilTersimpan();
 
   $$('[data-nav]').forEach(b => {
     const on = b.dataset.nav === view;
@@ -2103,6 +2117,88 @@ function pilihAkun(i) {
   setTimeout(() => $('#mkNamaBtn').focus({ preventScroll: true }), 120);
 }
 
+/* ── Akun tersimpan di perangkat ─────────────────────────────────
+   Hanya identitas yang dipakai halaman masuk (nama, daerah, email/user id,
+   uid akun), tidak pernah kata sandi. Pemda yang tersimpan cukup sekali klik,
+   karena masuknya memang tanpa kata sandi; petugas PFID tinggal mengetik
+   kata sandinya. Paling banyak lima akun, yang terakhir dipakai di atas. */
+const LS_AKUN = 'monevdak_akun_tersimpan';
+const AKUN_MAKS = 5;
+function akunTersimpan() {
+  try { const x = JSON.parse(localStorage.getItem(LS_AKUN)); return Array.isArray(x) ? x : []; } catch (e) { return []; }
+}
+function tulisTersimpan(daftar) {
+  try { localStorage.setItem(LS_AKUN, JSON.stringify(daftar.slice(0, AKUN_MAKS))); } catch (e) {}
+}
+const kunciTersimpan = a => a.mode === 'nama' ? 'n:' + a.uid : 'e:' + String(a.email).toLowerCase();
+
+/** Dipanggil setelah masuk berhasil: simpan bila dicentang, lupakan bila tidak. */
+function catatTersimpan(akun) {
+  const lain = akunTersimpan().filter(a => kunciTersimpan(a) !== kunciTersimpan(akun));
+  tulisTersimpan($('#mkSimpan').checked ? [{ ...akun, at: Date.now() }, ...lain] : lain);
+}
+
+function lupakanAkun(i) {
+  const daftar = akunTersimpan();
+  daftar.splice(i, 1);
+  tulisTersimpan(daftar);
+  tampilTersimpan();
+  toast('Akun dihapus dari perangkat ini.');
+}
+
+async function masukTersimpan(i) {
+  const a = akunTersimpan()[i];
+  if (!a) return;
+  const err = $('#errMasuk');
+  err.classList.add('hidden'); $('#okMasuk').classList.add('hidden');
+  $('#mkSimpan').checked = true;
+  if (a.mode === 'email') {
+    setModeMasuk('email');
+    $('#mkEmail').value = a.email;
+    setTimeout(() => $('#mkSandi').focus(), 60);
+    return;
+  }
+  const tombol = $$('#mkTersimpan [data-masuk]')[i];
+  if (tombol) tombol.disabled = true;
+  try {
+    const profil = await store.masukNama(a);
+    catatTersimpan(a);
+    await mulaiSesiPeserta(profil, 'Selamat datang');
+  } catch (ex) {
+    console.error(ex);
+    ME = null;
+    err.textContent = pesanAuth(ex);
+    err.classList.remove('hidden');
+  } finally {
+    if (tombol) tombol.disabled = false;
+  }
+}
+
+function tampilTersimpan() {
+  const wadah = $('#mkTersimpan');
+  const daftar = akunTersimpan();
+  $('#mkSimpan').checked = daftar.length > 0;
+  if (!daftar.length) { wadah.className = 'hidden'; wadah.innerHTML = ''; return; }
+  wadah.className = 'border-b border-gray-100 pb-4';
+  wadah.innerHTML = `
+    <p id="mkTersimpanJudul" class="pl-2 text-[12px] font-medium text-gray-500">Akun tersimpan di perangkat ini</p>
+    <ul aria-labelledby="mkTersimpanJudul" class="mt-2 space-y-2 p-1">${daftar.map((a, i) => `
+      <li class="flex items-center gap-1.5">
+        <button type="button" data-masuk onclick="masukTersimpan(${i})" class="akun-kartu" style="animation-delay:${(i * 0.05).toFixed(2)}s">
+          <span class="akun-avatar">${esc(initials(a.nama || a.email))}</span>
+          <span class="min-w-0 flex-1 text-left">
+            <span class="block truncate text-[14.5px] font-semibold text-gray-900">${esc(a.nama || a.email)}</span>
+            <span class="block truncate text-[12px] text-gray-500">${a.mode === 'nama'
+              ? esc(a.kab + (a.prov ? ', ' + a.prov : '')) + ' · sekali klik'
+              : esc(a.email.split('@')[0]) + ' · isi kata sandi'}</span>
+          </span>
+        </button>
+        <button type="button" onclick="lupakanAkun(${i})" class="akun-lupakan" aria-label="Hapus ${esc(a.nama || a.email)} dari perangkat ini" title="Hapus dari perangkat ini">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-4 w-4"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </li>`).join('')}</ul>`;
+}
+
 /** Ubah menu antara Masuk dan Daftar. */
 function setTabLogin(tab) {
   const daftar = tab === 'daftar';
@@ -2249,6 +2345,7 @@ async function doMasuk(e) {
     tombol.disabled = true;
     try {
       const profil = await store.masukNama(akun);
+      catatTersimpan({ mode: 'nama', uid: akun.uid, nama: akun.nama, email: akun.email || '', kab: akun.kab || MK.kab, prov: akun.prov || MK.prov });
       await mulaiSesiPeserta(profil, 'Selamat datang');
     } catch (ex) {
       console.error(ex);
@@ -2290,6 +2387,7 @@ async function doMasuk(e) {
       return;
     }
     $('#mkSandi').value = '';
+    catatTersimpan({ mode: 'email', email: masukan.includes('@') ? masukan : email, nama: profil.nama || '', kab: profil.kab || '', prov: profil.prov || '' });
     await mulaiSesiPeserta(profil, pulih ? 'Identitas petugas PFID dipulihkan. Selamat datang'
                                          : 'Selamat datang kembali');
   } catch (ex) {
