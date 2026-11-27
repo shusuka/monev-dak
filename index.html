@@ -849,15 +849,19 @@
     <h1 class="mt-3 text-[28px] font-semibold tracking-[-0.02em]">Masuk Admin</h1>
     <p class="mt-3 text-[14px] leading-[1.65] text-white/60">Pantau progres seluruh pemerintah daerah, tinjau hasil pengisian, dan unduh rekapnya.</p>
 
-    <form id="adminForm" class="mt-8 space-y-3" autocomplete="off" novalidate>
+    <form id="adminForm" class="mt-8 space-y-3" autocomplete="on" novalidate>
       <div>
         <label for="adEmail" class="mb-1.5 block text-[12px] font-medium text-white/60">Email admin</label>
-        <input id="adEmail" type="email" placeholder="admin@contoh.go.id" class="w-full rounded-2xl border border-white/12 bg-black/40 px-4 py-3 text-[15px] outline-none transition focus:border-white/35" />
+        <input id="adEmail" type="email" autocomplete="username" placeholder="admin@contoh.go.id" class="w-full rounded-2xl border border-white/12 bg-black/40 px-4 py-3 text-[15px] outline-none transition focus:border-white/35" />
       </div>
       <div>
         <label for="adPass" class="mb-1.5 block text-[12px] font-medium text-white/60">Kata sandi</label>
-        <input id="adPass" type="password" placeholder="••••••••" class="w-full rounded-2xl border border-white/12 bg-black/40 px-4 py-3 text-[15px] outline-none transition focus:border-white/35" />
+        <input id="adPass" type="password" autocomplete="current-password" placeholder="••••••••" class="w-full rounded-2xl border border-white/12 bg-black/40 px-4 py-3 text-[15px] outline-none transition focus:border-white/35" />
       </div>
+      <label class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-[13px] text-white/70">
+        <input id="adSimpan" type="checkbox" class="h-[18px] w-[18px] shrink-0 accent-white" />
+        <span>Simpan akun di perangkat ini <span class="text-white/45">(email saja, kata sandi lewat pengelola sandi peramban)</span></span>
+      </label>
       <button id="adBtn" type="submit" class="cta-glow mt-2 w-full rounded-2xl bg-white px-6 py-3.5 text-[15px] font-medium text-black">Masuk</button>
       <p id="adErr" class="hidden pt-1 text-[13px] font-medium text-red-400"></p>
     </form>
@@ -1777,6 +1781,7 @@ async function go(view) {
   const el = $('#view-' + view);
   if (el) { el.classList.remove('hidden'); if (view === 'login' || view === 'adminlogin') el.classList.add('flex'); }
   if (view === 'login') tampilTersimpan();
+  if (view === 'adminlogin') isiAdminTersimpan();
 
   $$('[data-nav]').forEach(b => {
     const on = b.dataset.nav === view;
@@ -3162,6 +3167,17 @@ async function renderCompare() {
 let ADMIN = null;
 let ADATA = { peserta: [], hasil: [], gabung: [], galatPeserta: null };
 
+/* Email admin yang disimpan di perangkat ini. Kata sandinya tidak disimpan
+   aplikasi; peramban menawarkan menyimpannya lewat pengelola sandinya. */
+const LS_ADMIN = 'monevdak_admin_tersimpan';
+function isiAdminTersimpan() {
+  let email = '';
+  try { email = localStorage.getItem(LS_ADMIN) || ''; } catch (e) {}
+  $('#adSimpan').checked = !!email;
+  if (email && !$('#adEmail').value) $('#adEmail').value = email;
+  setTimeout(() => (email ? $('#adPass') : $('#adEmail')).focus(), 60);
+}
+
 async function doAdminLogin(e) {
   e.preventDefault();
   const email = $('#adEmail').value.trim();
@@ -3190,6 +3206,10 @@ async function doAdminLogin(e) {
       }
       ADMIN = akun;
     }
+    try {
+      if ($('#adSimpan').checked) localStorage.setItem(LS_ADMIN, email);
+      else localStorage.removeItem(LS_ADMIN);
+    } catch (e) {}
     $('#adWho').textContent = ADMIN.email + (ADMIN.lokal ? ' · mode lokal' : '');
     $('#adPass').value = '';
     await go('admin');
