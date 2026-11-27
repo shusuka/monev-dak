@@ -126,8 +126,8 @@ service cloud.firestore {
         && request.resource.data.pid != ''
         && (request.resource.data.pid == request.auth.uid
             || (punyaProfil() && request.resource.data.pid == profilSaya().get('akunAsal', '')))
-        && (hid == request.resource.data.pid + '__tw3__pre' || hid == request.resource.data.pid + '__tw3__post')
-        && request.resource.data.tw == 3
+        && (hid == request.resource.data.pid + '__tw4__pre' || hid == request.resource.data.pid + '__tw4__post')
+        && request.resource.data.tw == 4
         && (request.resource.data.kind == 'pre' || request.resource.data.kind == 'post')
         && request.resource.data.total == 20
         && request.resource.data.benar is int
@@ -230,6 +230,22 @@ service cloud.firestore {
     // Isinya angka progres, nama kontak, dan nomor telepon yang dipakai
     // menagih lewat WhatsApp — bukan data yang boleh dibaca pemda, karena
     // memuat nomor daerah lain. Hanya admin dan petugas PFID yang membacanya.
+    match /surveiTw4/{pid} {
+      allow read: if isAdmin() || akunSaya(pid);
+      allow create, update: if isAdmin() || (akunSaya(pid)
+        && request.resource.data.uid == pid
+        && request.resource.data.jawaban is map);
+      allow delete: if isAdmin();
+    }
+
+    match /kuesionerTw4/{pid} {
+      allow read: if isAdmin() || akunSaya(pid);
+      allow create, update: if isAdmin() || (akunSaya(pid)
+        && request.resource.data.uid == pid
+        && request.resource.data.jawaban is map);
+      allow delete: if isAdmin();
+    }
+
     match /emonitoring/{kunci} {
       allow read, write: if isAdmin() || isPfid();
     }
@@ -267,6 +283,34 @@ service cloud.firestore {
     }
 
     // tutup koleksi lain
+    // ── Triwulan IV ──────────────────────────────────────────────────────
+    // Penugasan verifikator V1: verifikator/{email huruf kecil} = { nama,
+    // daerah: [kunciDaerah, ...] }. Hanya admin yang menulis; petugas hanya
+    // membaca penugasannya sendiri.
+    match /verifikator/{email} {
+      allow read: if isAdmin() || (emailSaya() != '' && emailSaya().lower() == email);
+      allow write: if isAdmin();
+    }
+
+    // Petugas PFID yang ditugaskan admin untuk daerah `kunci`.
+    function isV1(kunci) {
+      return emailSaya() != ''
+        && exists(/databases/$(database)/documents/verifikator/$(emailSaya().lower()))
+        && get(/databases/$(database)/documents/verifikator/$(emailSaya().lower()))
+             .data.get('daerah', []).hasAny([kunci]);
+    }
+
+    match /konfirmasiTw4/{kunci} {
+      allow read: if isAdmin() || isV1(kunci) || (kunci != '' && kunci == kunciPeserta());
+      allow write: if isAdmin() || (kunci != '' && kunci == kunciPeserta() && !isPfid());
+      allow delete: if isAdmin() || isV1(kunci);
+    }
+
+    match /verifikasiTw4/{kunci} {
+      allow read: if isAdmin() || isV1(kunci) || (kunci != '' && kunci == kunciPeserta());
+      allow write: if isAdmin() || isV1(kunci);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

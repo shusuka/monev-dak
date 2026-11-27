@@ -9,10 +9,10 @@
 
    Isinya:
      - Tur bergaya tutorial game saat akun pemda pertama kali dibuka di
-       TW III: elemen yang dimaksud disorot, dan "Mas Bima", petugas
+       TW IV: elemen yang dimaksud disorot, dan "Mas Bima", petugas
        lapangan, menjelaskannya satu per satu. Langkah terakhir meminta
        pemda mengklik sendiri kartu yang bersinar.
-     - Kartu "Misi TW III" di dashboard.
+     - Kartu "Misi TW IV" di dashboard.
      - Notifikasi bergambar setelah tiap misi selesai.
    Tanda "sudah dilihat" disimpan per akun di localStorage peramban.
    ═══════════════════════════════════════════════════════════════════════ */
@@ -21,11 +21,15 @@
 
 const NAMA = 'Mas Bima';
 const PERAN = 'Petugas lapangan';
-const LS = pid => 'monevdak_tutor_tw3_' + pid;
+const LS = pid => 'monevdak_tutor_tw4_' + pid;
 
 const akun = () => (typeof ME !== 'undefined' && ME) ? ME : null;
 const pemda = () => !!akun() && !(typeof pfid === 'function' && pfid());
 const sudah = k => typeof hasilSaya === 'function' && !!hasilSaya(k);
+/* Pre test membuka misi berikutnya, kecuali selama bank soal TW IV belum
+   diisi (lihat preBeres di index.html). */
+const preOk = () => typeof preBeres === 'function' ? preBeres() : sudah('pre');
+const tesSiap = () => typeof TES_SIAP === 'undefined' || TES_SIAP;
 const amanT = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sapaan = () => { const n = String((akun() || {}).nama || '').trim().split(/\s+/)[0]; return n || 'Bapak/Ibu'; };
@@ -50,7 +54,7 @@ let NKONF;
 const adaKonf = () => !!NKONF && NKONF.total > 0;
 const konfBeres = () => !adaKonf() || (NKONF.dikirim + NKONF.verif === NKONF.total && !NKONF.kembali);
 
-/* Survei kepuasan TW III sudah terisi atau belum (dari SURVEI.sudahDiisi). */
+/* Survei kepuasan TW IV sudah terisi atau belum (dari SURVEI.sudahDiisi). */
 let SURV = false;
 async function bacaSurvei() {
   try { SURV = !!(window.SURVEI && await window.SURVEI.sudahDiisi()); } catch (e) { SURV = false; }
@@ -418,33 +422,34 @@ function mulaiTur() {
   const pre = sudah('pre'), post = sudah('post');
   const langkah = [
     { mood: 'halo', judul: `Halo, ${amanT(sapaan())}! 👋`,
-      teks: `Saya ${NAMA}, petugas lapangan yang akan memandu Anda di Triwulan III. Ada 4 misi yang dikerjakan berurutan. Yuk, kita lihat satu per satu — tidak lama kok!` },
+      teks: `Saya ${NAMA}, petugas lapangan yang akan memandu Anda di Triwulan IV. Ada 4 misi yang dikerjakan berurutan. Yuk, kita lihat satu per satu, tidak lama kok!` },
     { sasaran: '#dashMisi', mood: 'tunjuk', label: 'MISI ANDA',
       judul: 'Ini papan misi Anda',
       teks: 'Urutannya: ① Pre test → ② Konfirmasi data ruas → ③ Survei kepuasan → ④ Post test. Misi berikutnya terbuka setelah misi sebelumnya selesai, dan progresnya tercatat di sini.' },
     { sasaran: '[data-tutor="pre"]', mood: 'tunjuk', label: 'MISI 1',
       judul: pre ? 'Misi 1 · Pre test — sudah beres ✅' : 'Misi 1 · Pre test',
       teks: pre ? 'Pre test Anda sudah tercatat. Mantap! Nilainya bisa dilihat di kartu ini beserta pembahasannya.'
+                : !tesSiap() ? 'Soal pre test TW IV sedang disiapkan. Sementara itu, Anda bisa langsung mengerjakan Misi 2.'
                 : `${ATURAN_SOAL()} Kerjakan dengan tenang — hanya bisa sekali, dan inilah kunci pembuka misi berikutnya.` },
     { sasaran: sasaranKonf, mood: 'tunjuk', label: 'MISI 2',
       judul: 'Misi 2 · Konfirmasi data ruas',
       teks: adaKonf()
-        ? `Periksa angka eMonitoring tiap ruas ${akun().kab}: klik "Sesuai" bila benar, atau "Perbarui" lalu "Submit" angka terbarunya. Setelah itu kirim ke pusat. ${pre ? '' : '🔒 Terbuka setelah pre test selesai.'}`
-        : 'Daerah Anda tidak punya ruas di kertas kerja TW III, jadi misi ini otomatis dilewati.' },
+        ? `Periksa angka eMonitoring tiap ruas ${akun().kab}: klik "Sesuai" bila benar, atau "Perbarui" lalu "Submit" angka terbarunya. Setelah itu kirim ke verifikator V1. ${preOk() ? '' : '🔒 Terbuka setelah pre test selesai.'}`
+        : 'Daerah Anda tidak punya ruas di data eMon TW IV, jadi misi ini otomatis dilewati.' },
     { sasaran: () => [...document.querySelectorAll('[data-misi="survei"],[data-nav="survei"]')], mood: 'tunjuk', label: 'MISI 3',
       judul: SURV ? 'Misi 3 · Survei kepuasan — sudah diisi ✅' : 'Misi 3 · Survei kepuasan',
-      teks: 'Beri penilaian atas pelayanan rapat koordinasi TW III. Isinya sama seperti survei TW II, tetapi diisi ulang dari awal — sekitar dua menit, tiap pertanyaan ada gambarnya.' },
+      teks: 'Beri penilaian atas pelayanan rapat koordinasi TW IV, sekitar dua menit. Sebelum dikirim, ada halaman periksa: bila ada nilai rendah, Anda diminta memastikannya dulu.' },
     { sasaran: '[data-tutor="post"]', mood: 'tunjuk', label: 'MISI 4',
       judul: 'Misi 4 · Post test',
       teks: 'Terakhir, kerjakan post test untuk melihat peningkatan nilai Anda. Saya akan memberi tahu begitu waktunya tiba!' }
   ];
   /* Langkah penutup: pemda sendiri yang mengklik kartu misi berikutnya. */
-  if (!pre) langkah.push({ sasaran: '[data-tutor="pre"]', mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
+  if (!pre && tesSiap()) langkah.push({ sasaran: '[data-tutor="pre"]', mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
     judul: 'Ayo mulai! Klik kartu yang bersinar',
     teks: 'Klik kartu Pre test yang bersinar untuk memulai misi pertama. Semangat! 💪' });
-  else if (!konfBeres()) langkah.push({ sasaran: () => document.querySelector('#dashKonf button'), mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
+  else if (!konfBeres() && preOk()) langkah.push({ sasaran: () => document.querySelector('#dashKonf button'), mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
     judul: 'Lanjut ke Misi 2',
-    teks: 'Pre test sudah beres. Klik tombol yang bersinar untuk memeriksa data ruas Anda.' });
+    teks: (pre ? 'Pre test sudah beres. ' : '') + 'Klik tombol yang bersinar untuk memeriksa data ruas Anda.' });
   else if (!SURV && !post) langkah.push({ sasaran: '[data-misi="survei"] button', mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
     judul: 'Lanjut ke Misi 3',
     teks: 'Data ruas sudah terkirim. Klik tombol yang bersinar untuk mengisi survei kepuasan.' });
@@ -474,9 +479,9 @@ function ajakSurvei() {
   tandai('konfOk');
   notif({ mood: 'senang', judul: adaKonf() ? 'Misi 2 beres! Data ruas terkirim 🎉' : 'Lanjut ke Misi 3',
     teks: (adaKonf()
-      ? 'Terima kasih, data ruas Anda sudah sampai di pusat. '
+      ? 'Terima kasih, data ruas Anda sudah sampai di verifikator. '
       : 'Daerah Anda tidak punya ruas untuk dikonfirmasi, jadi misi 2 dilewati. ')
-      + 'Sekarang Misi 3: isi survei kepuasan rapat koordinasi TW III — sekitar dua menit.',
+      + 'Sekarang Misi 3: isi survei kepuasan rapat koordinasi TW IV, sekitar dua menit.',
     tombol: [{ teks: 'Nanti', aksi: 'tutup' }, { teks: 'Isi survei →', utama: true, aksi: () => go('survei') }] },
   { konfeti: true });
 }
@@ -491,7 +496,7 @@ function ajakPost() {
 
 function rayakan() {
   tandai('postOk');
-  notif({ mood: 'senang', judul: 'Semua misi TW III selesai! 🏆',
+  notif({ mood: 'senang', judul: 'Semua misi TW IV selesai! 🏆',
     teks: `Luar biasa, ${sapaan()}! Pre test, konfirmasi data, survei kepuasan, dan post test sudah lengkap. Terima kasih atas kerja samanya.`,
     tombol: [{ teks: 'Siap, terima kasih!', utama: true, aksi: 'tutup' }] }, { konfeti: true });
 }
@@ -504,24 +509,25 @@ function renderMisi() {
   const kotak = document.getElementById('dashMisi');
   if (!kotak) return;
   if (!pemda()) { kotak.className = 'hidden'; kotak.innerHTML = ''; return; }
-  const pre = sudah('pre'), post = sudah('post'), konf = pre && konfBeres();
+  const pre = sudah('pre'), post = sudah('post'), konf = preOk() && konfBeres();
   const terkirim = adaKonf() ? NKONF.dikirim + NKONF.verif : 0;
   const misi = [
-    { judul: 'Pre test', ket: pre ? 'Selesai' : (ATURAN_SOAL() || 'Kerjakan sekali'), beres: pre, kunci: false,
+    { judul: 'Pre test', ket: pre ? 'Selesai' : !tesSiap() ? 'Soal sedang disiapkan' : (ATURAN_SOAL() || 'Kerjakan sekali'), beres: pre, kunci: !tesSiap(), ketKunci: 'Soal sedang disiapkan',
       aksi: pre ? `showResult('pre')` : `startQuiz('pre')`, tombol: pre ? 'Lihat' : 'Mulai' },
     { judul: 'Konfirmasi data', ket: !adaKonf() ? 'Tidak ada ruas — dilewati' : konf ? 'Semua ruas terkirim'
-        : NKONF.kembali ? NKONF.kembali + ' ruas dikembalikan pusat' : terkirim + '/' + NKONF.total + ' ruas terkirim',
-      beres: konf, kunci: !pre, aksi: `go('konfirmasi')`, tombol: konf ? 'Lihat' : 'Periksa' },
+        : NKONF.kembali ? NKONF.kembali + ' ruas dikembalikan verifikator' : terkirim + '/' + NKONF.total + ' ruas terkirim',
+      beres: konf, kunci: !preOk(), aksi: `go('konfirmasi')`, tombol: konf ? 'Lihat' : 'Periksa' },
     { id: 'survei', judul: 'Survei kepuasan', ket: SURV ? 'Sudah diisi' : 'Sekitar 2 menit', beres: SURV || post, kunci: !konf,
       aksi: `go('survei')`, tombol: SURV ? 'Lihat' : 'Isi' },
-    { judul: 'Post test', ket: post ? 'Selesai' : 'Ukur peningkatan nilai', beres: post, kunci: !pre || !konf || !SURV,
+    { judul: 'Post test', ket: post ? 'Selesai' : !tesSiap() ? 'Soal sedang disiapkan' : 'Ukur peningkatan nilai', beres: post, kunci: !pre || !konf || !SURV, ketKunci: tesSiap() ? '' : 'Soal sedang disiapkan',
       aksi: post ? `showResult('post')` : `startQuiz('post')`, tombol: post ? 'Lihat' : 'Mulai' }
   ];
-  const aktif = misi.findIndex(m => !m.beres);
+  /* Pre test yang soalnya belum ada tidak dihitung sebagai misi aktif. */
+  const aktif = misi.findIndex((m, i) => !m.beres && !(i === 0 && !tesSiap()));
   const jumlah = misi.filter(m => m.beres).length;
   const kata = aktif < 0 ? 'Semua misi beres. Terima kasih! 🎉'
     : aktif === 0 ? 'Mulai dari pre test dulu, ya!'
-    : aktif === 1 ? 'Pre test beres! Sekarang cek data ruas Anda.'
+    : aktif === 1 ? (tesSiap() ? 'Pre test beres! Sekarang cek data ruas Anda.' : 'Mulai dari cek data ruas Anda, ya!')
     : aktif === 2 ? 'Data terkirim! Beri penilaian di survei kepuasan.'
     : 'Tinggal post test — semangat!';
   kotak.className = 'misi konf-muncul mt-7 p-5 md:p-6';
@@ -530,7 +536,7 @@ function renderMisi() {
       <div class="flex min-w-[260px] flex-1 items-center gap-3">
         ${avatar(aktif < 0 ? 'senang' : 'halo', 74)}
         <div class="min-w-0">
-          <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-orange-300">Misi Triwulan III · ${jumlah}/${misi.length}</p>
+          <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-orange-300">Misi Triwulan IV · ${jumlah}/${misi.length}</p>
           <div class="misi-gelembung mt-1.5">${kata}</div>
         </div>
       </div>
@@ -542,7 +548,7 @@ function renderMisi() {
         <span class="misi-nomor">${m.beres ? '✓' : m.kunci ? '🔒' : i + 1}</span>
         <div class="min-w-0 flex-1">
           <p class="text-[14px] font-semibold">${m.judul}</p>
-          <p class="text-[11.5px] text-white/55">${m.kunci && !m.beres ? (i === 1 ? 'Terbuka setelah pre test' : 'Terbuka setelah misi ' + i) : amanT(m.ket)}</p>
+          <p class="text-[11.5px] text-white/55">${m.kunci && !m.beres ? (m.ketKunci || (i === 1 ? 'Terbuka setelah pre test' : 'Terbuka setelah misi ' + i)) : amanT(m.ket)}</p>
         </div>
         ${!m.kunci || m.beres ? `<button type="button" onclick="${m.aksi}" class="shrink-0 rounded-full ${i === aktif
           ? 'bg-white text-black' : 'border border-white/20 text-white/80 hover:bg-white/10'} px-3.5 py-1.5 text-[12px] font-semibold">${m.tombol}</button>` : ''}
@@ -570,8 +576,9 @@ window.TUTOR = {
        admin. Panduan dan notifikasinya diulang dari awal. */
     if (!sudah('pre') && (b.preOk || b.konfOk || b.survOk || b.postOk)) { setel(); b = {}; }
     if (!b.tur) return setTimeout(() => { if (!T && diDashboard()) mulaiTur(); }, 600);
-    const pre = sudah('pre'), post = sudah('post');
-    if (pre && !konfBeres() && !b.preOk) return ajakKonfirmasi();
+    const pre = preOk(), post = sudah('post');
+    /* Ucapan "pre test beres" hanya bila pre test memang dikerjakan. */
+    if (sudah('pre') && !konfBeres() && !b.preOk) return ajakKonfirmasi();
     if (pre && konfBeres() && !SURV && !post && !b.konfOk) return ajakSurvei();
     if (pre && konfBeres() && SURV && !post && !b.survOk) return ajakPost();
     if (post && !b.postOk) return rayakan();
@@ -607,7 +614,7 @@ window.TUTOR = {
       Mengembalikan '' bila terbuka, atau sebab terkuncinya: 'pre' / 'konf'. */
   async kunciSurvei() {
     if (!pemda()) return '';
-    if (!sudah('pre')) return 'pre';
+    if (!preOk()) return 'pre';
     try { NKONF = await window.KONF.ringkasSaya(); } catch (e) {}
     return konfBeres() ? '' : 'konf';
   },
@@ -621,7 +628,7 @@ window.TUTOR = {
         <div>
           <p class="text-[12px] font-bold uppercase tracking-[0.18em] text-orange-300">🔒 Misi 3 masih terkunci</p>
           <h1 class="mt-2 text-[24px] font-semibold leading-tight md:text-[30px]">${pre ? 'Kerjakan pre test dulu, ya!' : 'Kirim konfirmasi data ruas dulu, ya!'}</h1>
-          <p class="mt-3 text-[14.5px] leading-[1.7] text-white/65">Survei kepuasan terbuka setelah pre test selesai dan semua data ruas ${amanT((akun() || {}).kab || '')} terkirim ke pusat.</p>
+          <p class="mt-3 text-[14.5px] leading-[1.7] text-white/65">Survei kepuasan terbuka setelah pre test selesai dan semua data ruas ${amanT((akun() || {}).kab || '')} terkirim ke verifikator.</p>
           <div class="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
             <button type="button" onclick="${pre ? "startQuiz('pre')" : "go('konfirmasi')"}" class="tutor-tombol tutor-tombol--utama">${pre ? 'Kerjakan pre test →' : 'Ke Konfirmasi Data →'}</button>
             <button type="button" onclick="go('dashboard')" class="rounded-full border border-white/20 px-5 text-[13px] font-semibold text-white/80 hover:bg-white/10">Ke dashboard</button>
@@ -639,7 +646,7 @@ window.TUTOR = {
         <div>
           <p class="text-[12px] font-bold uppercase tracking-[0.18em] text-orange-300">🔒 Misi 2 masih terkunci</p>
           <h1 class="mt-2 text-[24px] font-semibold leading-tight md:text-[30px]">Kerjakan pre test dulu, ya!</h1>
-          <p class="mt-3 text-[14.5px] leading-[1.7] text-white/65">Konfirmasi data ruas terbuka setelah pre test Triwulan III selesai.
+          <p class="mt-3 text-[14.5px] leading-[1.7] text-white/65">Konfirmasi data ruas terbuka setelah pre test Triwulan IV selesai.
             ${ATURAN_SOAL()} Setelah itu Anda langsung bisa kembali ke sini.</p>
           <div class="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
             <button type="button" onclick="startQuiz('pre')" class="tutor-tombol tutor-tombol--utama">Kerjakan pre test →</button>

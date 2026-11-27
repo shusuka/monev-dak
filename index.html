@@ -65,6 +65,14 @@
   }
   .tabnav.on .tabdot { background: #07080a; opacity: .85; transform: scale(1.15); }
 
+  /* Pemilih triwulan di panel admin: lebih kecil dan bergaris supaya terbaca
+     sebagai penyaring periode, bukan tab bagian. Warnanya ikut --tab panel. */
+  .adtw { min-height: 36px; border-radius: .75rem; padding: .35rem .85rem; font-size: 12.5px; font-weight: 500;
+    color: rgb(var(--tab) / .85); border: 1px solid rgb(var(--tab) / .35); transition: background-color .2s ease, color .2s ease; }
+  .adtw:hover { background: rgb(var(--tab) / .12); }
+  .adtw.on { background: rgb(var(--tab) / .18); color: #fff; border-color: rgb(var(--tab) / .8); font-weight: 600; }
+  .adtw:focus-visible { outline: 2px solid rgb(var(--tab)); outline-offset: 2px; }
+
   /* Panah geser deretan menu atas. Sisi tempat panah berada diberi pudar
      supaya menu yang terpotong terlihat masih berlanjut. */
   .navpanah { position: absolute; top: 50%; z-index: 2; display: flex; height: 2rem; width: 2rem; transform: translateY(-50%);
@@ -408,6 +416,9 @@
   .konf-dialog__kotak { width: 100%; max-width: 460px; max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain;
     border-radius: 1.5rem; padding: 1.6rem; color: #fff; background: rgb(22 24 28);
     border: 1px solid rgba(255,255,255,.14); box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: konfDialog .3s cubic-bezier(.22,.61,.36,1); }
+  /* Dialog penugasan verifikator: lebih lebar, daftar daerahnya bergulir sendiri. */
+  .konf-dialog__kotak--lebar { max-width: 720px; }
+  .konf-dialog__gulir { max-height: min(46dvh, 420px); overflow-y: auto; overscroll-behavior: contain; padding-right: .25rem; }
   .konf-beda td { background: rgb(251 191 36 / .06); }
   .konf-segbar { display: block; height: 100%; animation: growBar .9s cubic-bezier(.22,.61,.36,1); }
   .konf-daerah { transition: background .2s ease; }
@@ -528,7 +539,7 @@
       </h1>
 
       <p id="heroSub" class="mt-6 max-w-[480px] text-[16px] font-medium leading-[1.6] text-white/95 md:text-[17px]">
-        Pre test dan post test pelaksanaan monitoring dan evaluasi<br class="hidden md:block"/>DAK Fisik Bidang Jalan — periode penilaian Triwulan III.
+        Pre test dan post test pelaksanaan monitoring dan evaluasi<br class="hidden md:block"/>DAK Fisik Bidang Jalan, periode penilaian Triwulan IV.
       </p>
 
       <div class="mt-10 flex flex-col items-center gap-4 sm:flex-row">
@@ -582,7 +593,7 @@
       <div class="mx-auto max-w-7xl px-6 py-24 md:px-16 md:py-28">
         <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Periode</p>
         <h2 class="mt-3 text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[42px]">Triwulan I – IV</h2>
-        <p class="mt-4 max-w-[540px] text-[15px] leading-[1.7] text-white/70">Untuk saat ini <strong class="font-semibold text-white">Triwulan III</strong> yang dinilai. Pengisian Triwulan II sudah ditutup; nilainya tetap tersimpan.</p>
+        <p class="mt-4 max-w-[540px] text-[15px] leading-[1.7] text-white/70">Untuk saat ini <strong class="font-semibold text-white">Triwulan IV</strong> yang dinilai. Pengisian Triwulan II dan III sudah ditutup; nilainya tetap tersimpan.</p>
         <div id="twGrid" class="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"></div>
       </div>
     </section>
@@ -863,7 +874,7 @@
   </header>
 
   <section id="view-admin" data-view class="mx-auto max-w-[1400px] px-5 py-10 md:px-10 md:py-12">
-    <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Rekapitulasi · Triwulan III</p>
+    <p id="adTwLabel" class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Rekapitulasi · Triwulan IV</p>
     <h1 id="adJudul" class="mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[38px]">Progres pengisian seluruh pemda</h1>
 
     <!-- empat kelompok hasil, dipilih dari tab di atas. Urutannya mengikuti
@@ -871,14 +882,22 @@
          pelayanan, baru rekap kesiapan daerah, terakhir notulensinya. -->
     <div class="mt-7 flex flex-wrap gap-2">
       <button data-atab="test"   onclick="setTabAdmin('test')"   style="--tab:56 189 248"  class="tabnav on text-[13px]"><span class="tabdot"></span>Hasil Pre &amp; Post Test</button>
-      <button data-atab="konf"   onclick="setTabAdmin('konf')"   style="--tab:45 212 191"  class="tabnav text-[13px]"><span class="tabdot"></span>Konfirmasi Data TW III</button>
+      <button data-atab="konf"   onclick="setTabAdmin('konf')"   style="--tab:45 212 191"  class="tabnav text-[13px]"><span class="tabdot"></span>Konfirmasi Data</button>
       <button data-atab="survei" onclick="setTabAdmin('survei')" style="--tab:232 121 249" class="tabnav text-[13px]"><span class="tabdot"></span>Survei Kepuasan Pemda<span id="adTabSurveiJml" class="opacity-70"></span></button>
+      <button data-atab="kues"   onclick="setTabAdmin('kues')"   style="--tab:163 230 53"  class="tabnav text-[13px]"><span class="tabdot"></span>Kuesioner<span id="adTabKuesJml" class="opacity-70"></span></button>
       <button data-atab="ceklis" onclick="setTabAdmin('ceklis')" style="--tab:250 204 21"  class="tabnav text-[13px]"><span class="tabdot"></span>Ceklis Kesiapan Pemda<span id="adTabCeklisJml" class="opacity-70"></span></button>
       <button data-atab="berita" onclick="setTabAdmin('berita')" style="--tab:52 211 153" class="tabnav text-[13px]"><span class="tabdot"></span>Berita Acara<span id="adTabBaJml" class="opacity-70"></span></button>
       <button data-atab="emon"   onclick="setTabAdmin('emon')"   style="--tab:251 146 60" class="tabnav text-[13px]"><span class="tabdot"></span>Progres eMonitoring<span id="adTabEmonJml" class="opacity-70"></span></button>
     </div>
 
     <div id="adPanelTest" style="--tab:56 189 248">
+    <!-- Triwulan yang direkap. Reset dan hapus hanya untuk triwulan aktif. -->
+    <div class="mt-7 flex flex-wrap items-center gap-2" role="group" aria-label="Pilih triwulan">
+      <span class="mr-1 text-[12.5px] text-white/55">Triwulan</span>
+      <button data-adtw="2" onclick="pilihTwAdmin(2)" class="adtw">TW II</button>
+      <button data-adtw="3" onclick="pilihTwAdmin(3)" class="adtw">TW III</button>
+      <button data-adtw="4" onclick="pilihTwAdmin(4)" class="adtw on">TW IV · aktif</button>
+    </div>
     <div id="adNotice" class="mt-6 hidden"></div>
     <div id="adStats" class="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"></div>
     <div id="adGanda" class="mt-6 hidden"></div>
@@ -932,7 +951,7 @@
     <div id="adSoal" class="glass mt-6 overflow-hidden rounded-3xl"></div>
     </div><!-- /adPanelTest -->
 
-    <!-- konfirmasi data ruas TW III: ringkasan, verifikasi, unduh kertas kerja; diisi assets/konfirmasi.js -->
+    <!-- konfirmasi data ruas: TW IV (assets/konfirmasi-tw4.js) dan arsip TW III (assets/konfirmasi.js) -->
     <div id="adPanelKonf" class="hidden" style="--tab:45 212 191">
       <div class="mt-7 flex flex-wrap items-center gap-4 rounded-3xl border border-teal-300/25 bg-teal-400/[.06] px-5 py-4">
         <p class="min-w-[260px] flex-1 text-[13px] leading-[1.65] text-white/70">
@@ -942,12 +961,23 @@
         </p>
         <button id="konfSusunAkun" type="button" onclick="KONF.susunAkun()" class="rounded-full border border-teal-300/50 px-5 py-2.5 text-[13px] font-semibold text-teal-100 transition hover:bg-teal-400/15 disabled:opacity-50">Susun daftar nama masuk</button>
       </div>
+      <div class="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Pilih triwulan konfirmasi">
+        <span class="mr-1 text-[12.5px] text-white/55">Triwulan</span>
+        <button data-adkonf="3" onclick="pilihKonfAdmin(3)" class="adtw">TW III · arsip</button>
+        <button data-adkonf="4" onclick="pilihKonfAdmin(4)" class="adtw on">TW IV · aktif</button>
+      </div>
       <div id="adKonf" class="mt-6"></div>
+      <div id="adKonf3" class="mt-6 hidden"></div>
     </div>
 
     <div id="adPanelSurvei" class="hidden" style="--tab:232 121 249">
-      <p class="mt-7 max-w-[720px] text-[14px] leading-[1.7] text-white/60">Penilaian pemda atas pelayanan Rapat Koordinasi TW II, diisi langsung di aplikasi. Indeks kepuasan dihitung dari tujuh unsur pelayanan (nilai rata-rata × 25) mengikuti cara hitung IKM.</p>
+      <p class="mt-7 max-w-[720px] text-[14px] leading-[1.7] text-white/60">Penilaian pemda atas pelayanan Rapat Koordinasi tiap triwulan, diisi langsung di aplikasi. Pilih triwulannya di bawah. Indeks kepuasan dihitung dari tujuh unsur pelayanan (nilai rata-rata × 25) mengikuti cara hitung IKM.</p>
       <div id="adSurvei" class="mt-7"></div>
+    </div>
+
+    <!-- kuesioner pemda; isinya diisi assets/kuesioner.js -->
+    <div id="adPanelKues" class="hidden" style="--tab:163 230 53">
+      <div id="adKues" class="mt-7"></div>
     </div>
 
     <!-- ceklis pre test, post test, dan survei per pemda; diisi assets/ceklis.js -->
@@ -1022,6 +1052,7 @@
         <button data-nav="berita"    onclick="go('berita')"    style="--tab:251 113 133" class="tabnav hidden"><span class="tabdot"></span>Berita Acara eMonitoring</button>
         <button data-nav="arsip"     onclick="go('arsip')"     style="--tab:52 211 153"  class="tabnav hidden"><span class="tabdot"></span>Arsip Berita Acara</button>
         <button data-nav="survei"    onclick="go('survei')"    style="--tab:232 121 249" class="tabnav hidden"><span class="tabdot"></span>Survei Kepuasan</button>
+        <button data-nav="kuesioner" onclick="go('kuesioner')" style="--tab:163 230 53"  class="tabnav hidden"><span class="tabdot"></span>Kuesioner</button>
       </nav>
       <button id="navKanan" type="button" onclick="geserNav(1)" aria-label="Geser menu ke kanan" class="navpanah navpanah--kanan" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="M9 6l6 6-6 6"/></svg>
@@ -1062,11 +1093,14 @@
          ajakannya ditaruh di sini, bukan hanya mengandalkan menu. -->
     <div id="dashSurvei" class="mt-7 hidden"></div>
 
-    <!-- Papan misi TW III pemda (assets/tutor.js): pre test → konfirmasi → survei → post test. -->
+    <!-- Papan misi TW IV pemda (assets/tutor.js): pre test → konfirmasi → survei → post test. -->
     <div id="dashMisi" class="hidden"></div>
 
-    <!-- Tugas utama pemda di TW III: memastikan angka eMon tiap ruasnya. -->
+    <!-- Tugas utama pemda di TW IV: memastikan angka eMon tiap ruasnya. -->
     <div id="dashKonf" class="mt-7 hidden"></div>
+
+    <!-- Kuesioner TW IV; tampil hanya bila pertanyaannya sudah diisi (assets/kuesioner.js). -->
+    <div id="dashKues" class="mt-7 hidden"></div>
 
     <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <div class="glass rounded-3xl p-6"><p class="text-[12px] uppercase tracking-[0.16em] text-white/50">Nilai pre test</p><p id="kpiPre" class="mt-3 text-[32px] font-semibold tabular-nums">—</p></div>
@@ -1114,7 +1148,7 @@
 
   <!-- ─── RANK ─── -->
   <section id="view-rank" data-view class="mx-auto max-w-7xl px-5 py-10 md:px-10 md:py-14">
-    <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Peringkat nasional · Triwulan III</p>
+    <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Peringkat nasional · Triwulan IV</p>
     <h1 class="mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[40px]">Papan peringkat peserta</h1>
     <p class="mt-3 max-w-[600px] text-[15px] text-white/65">Diurutkan dari jumlah jawaban benar terbanyak; bila jumlah benar sama, waktu penyelesaian tercepat lebih unggul.</p>
 
@@ -1139,7 +1173,7 @@
   <section id="view-compare" data-view class="mx-auto max-w-5xl px-5 py-10 md:px-10 md:py-14">
     <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Analisis</p>
     <h1 class="mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[40px]">Sebelum dan sesudah</h1>
-    <p class="mt-3 max-w-[560px] text-[15px] text-white/65">Perbandingan nilai pre test dan post test Anda pada Triwulan III.</p>
+    <p class="mt-3 max-w-[560px] text-[15px] text-white/65">Perbandingan nilai pre test dan post test Anda pada Triwulan IV.</p>
     <div id="compareBody" class="mt-10 space-y-5"></div>
   </section>
 
@@ -1149,16 +1183,19 @@
   <!-- ─── ARSIP BERITA ACARA — daftar milik semua petugas PFID ─── -->
   <section id="view-arsip" data-view class="mx-auto max-w-6xl px-5 py-10 md:px-10 md:py-14"></section>
 
-  <!-- ─── KONFIRMASI DATA RUAS TW III — pemda memeriksa, pusat memverifikasi; assets/konfirmasi.js ─── -->
+  <!-- ─── KONFIRMASI DATA RUAS TW IV — pemda memeriksa, verifikator V1 memverifikasi; assets/konfirmasi-tw4.js ─── -->
   <section id="view-konfirmasi" data-view class="mx-auto max-w-6xl px-5 py-10 md:px-10 md:py-14"></section>
 
   <!-- ─── SURVEI KEPUASAN — akun pemda, isinya dibangun assets/survei.js ─── -->
   <section id="view-survei" data-view class="mx-auto max-w-4xl px-5 py-10 md:px-10 md:py-14"></section>
 
+  <!-- ─── KUESIONER — akun pemda, isinya dibangun assets/kuesioner.js ─── -->
+  <section id="view-kuesioner" data-view class="mx-auto max-w-4xl px-5 py-10 md:px-10 md:py-14"></section>
+
   <footer class="border-t border-white/10 bg-black/50 pb-[76px] backdrop-blur-xl md:pb-0">
     <div class="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-8 text-[12px] text-white/45 md:flex-row md:items-center md:justify-between md:px-10">
       <p>MonevDAK · Pre test &amp; post test DAK Fisik Bidang Jalan</p>
-      <p>Bank soal TW III: PMK 25/2026, Perpres 57/2024 jo. 71/2025, Permen PU 13/PRT/M/2011</p>
+      <p>Bank soal TW III: PMK 25/2026, Perpres 57/2024 jo. 71/2025, Permen PU 13/PRT/M/2011. Bank soal TW IV sedang disiapkan.</p>
     </div>
   </footer>
 
@@ -1194,6 +1231,10 @@
       <span class="navbtm-ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9z"/><path d="M15 5h3v15H6V5h3"/><path d="M9 12l2 2 4-4"/></svg></span>
       <span class="navbtm-teks">Survei</span>
     </button>
+    <button data-nav="kuesioner" data-navbawah onclick="go('kuesioner')" style="--tab:163 230 53" class="navbtm hidden">
+      <span class="navbtm-ikon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></svg></span>
+      <span class="navbtm-teks">Kuesioner</span>
+    </button>
   </nav>
 </div>
 
@@ -1212,7 +1253,9 @@
 <script src="assets/wilayah.js"></script>
 <script src="assets/soal-tw2.js"></script>
 <script src="assets/soal-tw3.js"></script>
+<script src="assets/soal-tw4.js"></script>
 <script src="assets/data-tw3.js"></script>
+<script src="assets/data-tw4.js"></script>
 <script src="assets/firebase-config.js"></script>
 <script>
 /* ═══════════════════════════════════════════════════════════════
@@ -1227,12 +1270,16 @@ const ALL_KAB = PROVINSI.flatMap(p => KAB_OF(p).map(k => ({ kab: k, prov: p })))
 
 /* Bank yang dikerjakan adalah milik triwulan aktif. Bank TW II tetap dimuat
    supaya pembahasan nilai yang sudah tersimpan masih bisa disusun ulang. */
-const BANK    = window.SOAL_TW3;
+const BANK    = window.SOAL_TW4 || [];
 const ATURAN  = window.ATURAN;
-const SOAL_BY_ID = Object.fromEntries([...(window.SOAL_TW2 || []), ...BANK].map(s => [s.id, s]));
+const SOAL_BY_ID = Object.fromEntries([...(window.SOAL_TW2 || []), ...(window.SOAL_TW3 || []), ...BANK].map(s => [s.id, s]));
 const TW_TUTUP = ATURAN.twTutup || [];
 const TW_AKTIF = ATURAN.twAktif;
 const NILAI_MAX = ATURAN.jumlahSoal * ATURAN.nilaiPerSoal;
+/* Bank soal TW IV bisa belum diisi. Selama itu pre/post test tidak bisa
+   dibuka, dan pre test tidak menjadi syarat konfirmasi data maupun survei. */
+const TES_SIAP = BANK.length >= ATURAN.jumlahSoal;
+const preBeres = () => !TES_SIAP || !!hasilSaya('pre');
 
 const TW_META = {
   1: { rom:"I",   label:"Triwulan I",   focus:"Perencanaan, Rencana Kegiatan, dan kesiapan kontrak" },
@@ -1551,7 +1598,7 @@ const store = {
     this.cacheHasil = null;
   },
 
-  /** Reset pengisian TW III satu peserta: nilai pre & post test dihapus,
+  /** Reset pengisian TW IV satu peserta: nilai pre & post test dihapus,
       akun dan profilnya tetap. Dipakai admin untuk uji coba yang diulang. */
   async resetTesPeserta(pid) {
     if (this.mode === 'firebase') {
@@ -1663,7 +1710,7 @@ async function muatHasilSaya() {
 /* ═══════════════════════════════════════════════════════════════
    5. ROUTER
    ═══════════════════════════════════════════════════════════════ */
-const APP_VIEWS   = ['dashboard', 'quiz', 'result', 'rank', 'compare', 'berita', 'arsip', 'survei', 'konfirmasi'];
+const APP_VIEWS   = ['dashboard', 'quiz', 'result', 'rank', 'compare', 'berita', 'arsip', 'survei', 'konfirmasi', 'kuesioner'];
 const ADMIN_VIEWS = ['admin'];
 
 /** Akun PFID — user id-nya memuat kata "jalan". Lihat assets/berita-acara.js. */
@@ -1700,10 +1747,10 @@ async function go(view) {
   /* Menu arsip terbuka untuk semua akun; isinya yang dibatasi per daerah.
      Survei kepuasan sebaliknya: respondennya pemda, bukan petugas PFID. */
   if (view === 'berita' && !pfid()) view = 'dashboard';
-  /* Survei kepuasan dibuka lagi untuk TW III, khusus pemda (misi ke-3,
-     sesudah konfirmasi data). Arsip, peringkat, dan perbandingan tetap
-     untuk petugas PFID. */
-  if (view === 'survei' && ME && pfid()) view = 'dashboard';
+  /* Survei kepuasan dan kuesioner TW IV khusus pemda (misi ke-3, sesudah
+     konfirmasi data). Arsip, peringkat, dan perbandingan tetap untuk
+     petugas PFID. */
+  if ((view === 'survei' || view === 'kuesioner') && ME && pfid()) view = 'dashboard';
   if (['arsip', 'rank', 'compare'].includes(view) && ME && !pfid()) view = 'dashboard';
   if (ADMIN_VIEWS.includes(view) && !ADMIN) view = 'adminlogin';
 
@@ -1736,6 +1783,7 @@ async function go(view) {
   if (view === 'berita')    await window.BA.render();
   if (view === 'arsip')     await window.BA.renderArsip();
   if (view === 'survei')    await window.SURVEI.render();
+  if (view === 'kuesioner' && window.KUES) await window.KUES.render();
   if (view === 'konfirmasi') await window.KONF.render();
   if (view === 'admin')     await muatAdmin();
 }
@@ -2294,6 +2342,8 @@ async function logout() {
   if (window.BA) window.BA.reset();
   if (window.SURVEI) window.SURVEI.reset();
   if (window.KONF) window.KONF.reset();
+  if (window.KONF3) window.KONF3.reset();
+  if (window.KUES) window.KUES.reset();
   if (window.TUTOR) window.TUTOR.tutup();
   try { await store.keluarAkun(); } catch (e) { console.warn(e); }
   ['inNama', 'inProv', 'inKab', 'inEmail', 'inSandi', 'mkEmail', 'mkSandi', 'mkProv', 'mkKab'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; });
@@ -2313,6 +2363,7 @@ function syncChip() {
   if (window.BA) window.BA.syncNav();
   if (window.SURVEI) window.SURVEI.syncNav();
   if (window.KONF) window.KONF.syncNav();
+  if (window.KUES) window.KUES.syncNav();
   /* Menu yang hanya untuk petugas PFID; pemda cukup dashboard dan konfirmasi. */
   $$('[data-nav="rank"],[data-nav="compare"]').forEach(b => b.classList.toggle('hidden', !pfid()));
   if (!pfid()) $$('[data-nav="arsip"]').forEach(b => b.classList.add('hidden'));
@@ -2395,7 +2446,9 @@ async function renderDashboard() {
         </div>
         <span class="shrink-0 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-black">Dinilai</span>
       </div>
-      <div class="mt-5 grid grid-cols-2 gap-3">${kartu(rp, 'pre', false)}${kartu(rq, 'post', !rp || (!surveiOk && 'Isi survei kepuasan lebih dahulu'))}</div>
+      <div class="mt-5 grid grid-cols-2 gap-3">${TES_SIAP
+        ? kartu(rp, 'pre', false) + kartu(rq, 'post', !rp || (!surveiOk && 'Isi survei kepuasan lebih dahulu'))
+        : kartu(rp, 'pre', 'Soal TW IV sedang disiapkan') + kartu(rq, 'post', 'Soal TW IV sedang disiapkan')}</div>
       ${d !== null ? `<div class="mt-4 flex items-center gap-2 rounded-2xl bg-white/[.06] px-4 py-3">
         <span class="text-[12px] text-white/60">Peningkatan</span>
         <span class="text-[15px] font-semibold tabular-nums ${d > 0 ? 'text-emerald-400' : d < 0 ? 'text-red-400' : 'text-white/70'}">${d > 0 ? '+' : ''}${d} poin</span>
@@ -2442,6 +2495,7 @@ async function renderDashboard() {
   $('#dashTw').innerHTML = aktifCard + lain;
 
   renderKartuKonfirmasi();
+  if (window.KUES) window.KUES.kartuDashboard();
 }
 
 
@@ -2455,13 +2509,13 @@ async function renderKartuKonfirmasi() {
   try { n = await window.KONF.ringkasSaya(); } catch (e) { console.warn('[MonevDAK] status konfirmasi tak terbaca:', e); }
   if (!n || !ME || pfid()) { if (window.TUTOR) window.TUTOR.diDashboard(n); return; }
 
-  /* Konfirmasi data baru terbuka setelah pre test TW III dikerjakan. */
-  if (!hasilSaya('pre')) {
+  /* Konfirmasi data baru terbuka setelah pre test TW IV dikerjakan. */
+  if (!preBeres()) {
     kotak.className = 'konf-muncul mt-7 overflow-hidden rounded-3xl border border-white/15 bg-white/[.04]';
     kotak.innerHTML = `
       <div class="flex flex-wrap items-center gap-5 px-5 py-5 md:px-6">
         <div class="min-w-[240px] flex-1">
-          <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">🔒 Konfirmasi data · Triwulan III</p>
+          <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">🔒 Konfirmasi data · Triwulan IV</p>
           <h3 class="mt-2 text-[18px] font-semibold leading-snug text-white/80">Terbuka setelah pre test selesai</h3>
           <p class="mt-1.5 max-w-[560px] text-[13px] leading-[1.6] text-white/50">${n.total} ruas ${esc(ME.kab)} menunggu diperiksa. Kerjakan pre test lebih dahulu untuk membuka misi ini.</p>
         </div>
@@ -2473,8 +2527,8 @@ async function renderKartuKonfirmasi() {
 
   const terkirim = n.dikirim + n.verif;
   const selesai = terkirim === n.total && !n.kembali;
-  const judul = n.kembali ? n.kembali + ' ruas dikembalikan pusat untuk diperbaiki'
-              : selesai ? (n.verif === n.total ? 'Semua ruas sudah terverifikasi pusat' : 'Semua ruas sudah Anda kirim')
+  const judul = n.kembali ? n.kembali + ' ruas dikembalikan verifikator untuk diperbaiki'
+              : selesai ? (n.verif === n.total ? 'Semua ruas sudah terverifikasi' : 'Semua ruas sudah Anda kirim')
               : 'Pastikan data ' + n.total + ' ruas ' + esc(ME.kab) + ' sudah benar';
   const p = n.total ? Math.round(terkirim / n.total * 100) : 0;
   kotak.className = 'konf-muncul mt-7 overflow-hidden rounded-3xl border border-teal-300/35 bg-teal-400/[.09]';
@@ -2482,11 +2536,11 @@ async function renderKartuKonfirmasi() {
     <div class="flex flex-wrap items-center gap-5 px-5 py-5 md:px-6">
       <div class="min-w-[240px] flex-1">
         <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-teal-200">
-          <span class="flex h-1.5 w-1.5 rounded-full ${selesai ? 'bg-emerald-400' : n.kembali ? 'bg-rose-400' : 'bg-amber-400'}"></span>Konfirmasi data · Triwulan III
+          <span class="flex h-1.5 w-1.5 rounded-full ${selesai ? 'bg-emerald-400' : n.kembali ? 'bg-rose-400' : 'bg-amber-400'}"></span>Konfirmasi data · Triwulan IV
         </p>
         <h3 class="mt-2 text-[18px] font-semibold leading-snug text-white">${judul}</h3>
         <p class="mt-1.5 max-w-[560px] text-[13px] leading-[1.6] text-teal-50/70">
-          Angka progres fisik, keuangan, kontrak, dan PHO tiap ruas diambil dari eMonitoring. Tandai yang sesuai, perbarui yang sudah berubah, lalu kirim ke pusat.
+          Angka progres fisik, keuangan, kontrak, dan PHO tiap ruas diambil dari eMonitoring. Tandai yang sesuai, perbarui yang sudah berubah, centang foto 0%, 50%, dan 100%, lalu kirim ke verifikator.
         </p>
       </div>
       <div class="flex items-center gap-4">
@@ -2534,7 +2588,7 @@ async function renderAjakanSurvei() {
         <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-fuchsia-200">
           <span class="flex h-1.5 w-1.5 rounded-full bg-amber-400"></span>Belum diisi
         </p>
-        <h3 class="mt-2 text-[17px] font-semibold leading-snug text-fuchsia-50">Survei kepuasan Rapat Koordinasi TW II</h3>
+        <h3 class="mt-2 text-[17px] font-semibold leading-snug text-fuchsia-50">Survei kepuasan Rapat Koordinasi TW IV</h3>
         <p class="mt-1.5 max-w-[520px] text-[13px] leading-[1.6] text-fuchsia-100/75">
           Penilaian ${esc(ME.kab)} atas pelayanan kami sangat dibutuhkan sebagai bahan perbaikan.
           Sekitar dua menit — nama, instansi, dan email sudah terisi dari akun Anda.
@@ -2561,7 +2615,7 @@ async function startQuiz(kind) {
   if (hasilSaya(kind)) { toast('Sesi ini sudah pernah Anda selesaikan.'); return; }
   // post test terkunci sampai pre test selesai
   if (kind === 'post' && !hasilSaya('pre')) { toast('Post test terbuka setelah pre test selesai.'); return; }
-  /* Urutan TW III: pre test → konfirmasi data → survei kepuasan → post test. */
+  /* Urutan TW IV: pre test → konfirmasi data → survei kepuasan → post test. */
   if (kind === 'post' && !pfid() && window.SURVEI && !(await window.SURVEI.sudahDiisi())) {
     toast('Post test terbuka setelah survei kepuasan diisi.');
     go('survei');
@@ -3081,7 +3135,9 @@ function setTabAdmin(tab) {
   $('#adPanelBa').classList.toggle('hidden', tab !== 'berita');
   $('#adPanelEmon').classList.toggle('hidden', tab !== 'emon');
   $('#adPanelKonf').classList.toggle('hidden', tab !== 'konf');
+  $('#adPanelKues').classList.toggle('hidden', tab !== 'kues');
   $('#adJudul').textContent = { konf:   'Konfirmasi data ruas pemda',
+                                kues:   'Hasil kuesioner pemda',
                                 survei: 'Hasil survei kepuasan pemda',
                                 ceklis: 'Ceklis kesiapan pemda',
                                 berita: 'Berita acara eMonitoring',
@@ -3095,7 +3151,8 @@ function setTabAdmin(tab) {
   if (tab === 'berita' && window.BA) window.BA.renderAdmin().then(tandaiJumlahBa);
   /* Sama seperti berita acara: koleksinya baru dibaca saat tabnya dibuka. */
   if (tab === 'emon' && window.EMON) window.EMON.render();
-  if (tab === 'konf' && window.KONF) window.KONF.renderAdmin();
+  if (tab === 'konf') renderKonfAdmin();
+  if (tab === 'kues' && window.KUES) window.KUES.renderAdmin();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -3109,6 +3166,35 @@ function tandaiJumlahCeklis() {
 function tandaiJumlahBa() {
   const n = window.BA && window.BA.jumlahArsip();
   $('#adTabBaJml').textContent = (n == null) ? '' : ' · ' + n;
+}
+
+/* Triwulan yang direkap di tab nilai. Bawaannya triwulan aktif; triwulan
+   lama hanya dibaca, jadi reset dan hapus disembunyikan untuknya. */
+let TW_ADMIN = TW_AKTIF;
+const BANK_TW = { 2: window.SOAL_TW2 || [], 3: window.SOAL_TW3 || [], 4: BANK };
+function pilihTwAdmin(tw) {
+  TW_ADMIN = tw;
+  $$('[data-adtw]').forEach(b => b.classList.toggle('on', Number(b.dataset.adtw) === tw));
+  $('#adTwLabel').textContent = 'Rekapitulasi · ' + TW_META[tw].label;
+  $$('#adResetBtn,#adHapusBtn').forEach(b => b.classList.toggle('hidden', tw !== TW_AKTIF));
+  muatAdmin();
+}
+
+/* Tab konfirmasi: TW IV aktif (KONF) atau arsip TW III (KONF3). */
+let KONF_ADMIN = 4;
+function pilihKonfAdmin(tw) {
+  KONF_ADMIN = tw;
+  $$('[data-adkonf]').forEach(b => b.classList.toggle('on', Number(b.dataset.adkonf) === tw));
+  renderKonfAdmin();
+}
+/* Tiap triwulan punya wadahnya sendiri, supaya muatan yang terlambat dari
+   triwulan lain tidak menimpa tampilan yang sedang dibuka. */
+function renderKonfAdmin() {
+  const arsip = KONF_ADMIN === 3;
+  $('#adKonf').classList.toggle('hidden', arsip);
+  $('#adKonf3').classList.toggle('hidden', !arsip);
+  const m = arsip ? window.KONF3 : window.KONF;
+  if (m) m.renderAdmin();
 }
 
 async function muatAdmin(paksa) {
@@ -3125,13 +3211,13 @@ async function muatAdmin(paksa) {
     map[p.pid] = { pid: p.pid, nama: p.nama || '(tanpa nama)', prov: p.prov || '', kab: p.kab || '', email: p.email || '', updatedAt: p.updatedAt || null, pre: null, post: null };
   });
   hasil.forEach(h => {
-    if (h.tw !== TW_AKTIF) return;
+    if (h.tw !== TW_ADMIN) return;
     const g = map[h.pid] || (map[h.pid] = { pid: h.pid, nama: h.nama, prov: h.prov, kab: h.kab, email: '', updatedAt: null, pre: null, post: null });
     g[h.kind] = h;
     if (!g.nama || g.nama === '(tanpa nama)') { g.nama = h.nama; g.prov = h.prov; g.kab = h.kab; }
   });
 
-  ADATA = { peserta, hasil: hasil.filter(h => h.tw === TW_AKTIF), gabung: tandaiAkunGanda(Object.values(map)), galatPeserta };
+  ADATA = { peserta, hasil: hasil.filter(h => h.tw === TW_ADMIN), gabung: tandaiAkunGanda(Object.values(map)), galatPeserta };
   isiProvinsiAdmin();
   renderAdmin();
   /* Ditunggu, bukan dilepas: ceklis kesiapan memerlukan rekap survei untuk
@@ -3480,7 +3566,7 @@ function renderAdmin() {
                   ${(g.pre || g.post)
                     ? `<button onclick="bukaDetail('${esc(g.pid)}')" class="rounded-full border border-white/20 px-3.5 py-1.5 text-[12px] font-medium text-white/80 transition hover:bg-white/10">Detail</button>`
                     : ''}
-                  <button onclick="resetSatu('${esc(g.pid)}')" title="Hapus nilai & isian TW III supaya bisa diulang dari awal"
+                  <button onclick="resetSatu('${esc(g.pid)}')" title="Hapus nilai & isian TW IV supaya bisa diulang dari awal"
                           class="rounded-full border border-amber-300/40 px-3 py-1.5 text-[12px] font-medium text-amber-200 transition hover:bg-amber-400/15">Reset</button>
                   <button onclick="hapusSatu('${esc(g.pid)}')" title="Hapus peserta ini"
                           class="rounded-full border border-red-400/40 px-3 py-1.5 text-[12px] font-medium text-red-300 transition hover:bg-red-500/20">Hapus</button>
@@ -3501,9 +3587,9 @@ function renderAdmin() {
   $('#adPilihSemua').checked = false;
   perbaruiPilihan();
 
-  /* analisis butir soal */
+  /* analisis butir soal: bank milik triwulan yang sedang direkap */
   const stat = {};
-  BANK.forEach(s => stat[s.id] = { id: s.id, q: s.q, tampil: 0, benar: 0 });
+  (BANK_TW[TW_ADMIN] || []).forEach(s => stat[s.id] = { id: s.id, q: s.q, tampil: 0, benar: 0 });
   ADATA.hasil.forEach(h => (h.detail || []).forEach(d => {
     const s = SOAL_BY_ID[d.id], row = stat[d.id];
     if (!s || !row || !d.ord) return;
@@ -3610,9 +3696,9 @@ async function jalankanHapus(daftar) {
   }
 }
 
-/* ── reset pengisian TW III (uji coba diulang dari awal) ──
-   Akun tetap ada; yang dihapus nilai pre/post test TW III, survei kepuasan
-   TW III, dan, bila dicentang, data konfirmasi daerahnya (jawaban pemda +
+/* ── reset pengisian TW IV (uji coba diulang dari awal) ──
+   Akun tetap ada; yang dihapus nilai pre/post test TW IV, survei kepuasan
+   TW IV, dan, bila dicentang, data konfirmasi daerahnya (jawaban pemda +
    verifikasi pusat).
    Panduan/tutorial di perangkat pemda ikut terulang dengan sendirinya
    karena pre test-nya kembali kosong (lihat assets/tutor.js). */
@@ -3632,13 +3718,13 @@ function dialogReset(daftar) {
     const lapis = document.createElement('div');
     lapis.className = 'konf-dialog';
     lapis.innerHTML = `<div class="konf-dialog__kotak" role="alertdialog" aria-modal="true">
-      <h2 class="text-[18px] font-semibold">Reset pengisian TW III?</h2>
+      <h2 class="text-[18px] font-semibold">Reset pengisian TW IV?</h2>
       <p class="mt-2 text-[13.5px] leading-[1.7] text-white/65">${daftar.length === 1
         ? '<strong class="text-white">' + esc(daftar[0].nama) + '</strong> — ' + esc(daftar[0].kab || '?')
         : daftar.length + ' peserta dari ' + daerah.length + ' daerah'}. Akun tetap ada; pemda bisa masuk lagi dan mengulang dari awal, termasuk panduannya.</p>
       <label class="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-white/[.05] px-4 py-3">
         <input type="checkbox" data-r="tes" checked class="mt-1 h-4 w-4 accent-amber-400" />
-        <span><span class="block text-[13.5px] font-medium">Nilai pre test &amp; post test TW III</span>
+        <span><span class="block text-[13.5px] font-medium">Nilai pre test &amp; post test TW IV</span>
           <span class="text-[12px] text-white/50">Hilang dari rekap dan peringkat.</span></span>
       </label>
       <label class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl bg-white/[.05] px-4 py-3">
@@ -3650,8 +3736,8 @@ function dialogReset(daftar) {
       </label>
       <label class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl bg-white/[.05] px-4 py-3">
         <input type="checkbox" data-r="survei" checked class="mt-1 h-4 w-4 accent-amber-400" />
-        <span><span class="block text-[13.5px] font-medium">Survei kepuasan TW III</span>
-          <span class="text-[12px] text-white/50">Penilaian TW III akun yang dipilih dihapus; survei TW II tidak tersentuh.</span></span>
+        <span><span class="block text-[13.5px] font-medium">Survei kepuasan TW IV</span>
+          <span class="text-[12px] text-white/50">Penilaian TW IV akun yang dipilih dihapus; survei triwulan sebelumnya tidak tersentuh.</span></span>
       </label>
       <div class="sticky -bottom-[1.6rem] -mx-[1.6rem] -mb-[1.6rem] mt-6 flex flex-wrap justify-end gap-3 bg-[rgb(22_24_28)] px-[1.6rem] pb-[1.6rem] pt-3">
         <button type="button" data-j="0" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 hover:bg-white/10">Batal</button>
@@ -3776,7 +3862,7 @@ function barisEkspor() {
 function namaBerkas(ext) {
   const d = new Date();
   const p = n => String(n).padStart(2, '0');
-  return `monevdak-tw${TW_AKTIF}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
+  return `monevdak-tw${TW_ADMIN}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
 }
 
 function unduh(isi, nama, mime) {
@@ -3805,7 +3891,7 @@ function exportXLS() {
   const head = Object.keys(rows[0]);
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
 <head><meta charset="utf-8"><style>td,th{border:1px solid #999;padding:4px 6px;font-family:Calibri,sans-serif;font-size:11pt}th{background:#e8eef7;font-weight:bold}</style></head>
-<body><h3>Rekap MonevDAK — Triwulan ${TW_META[TW_AKTIF].rom}</h3>
+<body><h3>Rekap MonevDAK, Triwulan ${TW_META[TW_ADMIN].rom}</h3>
 <p>Diunduh ${esc(tglStr(Date.now()))} · ${rows.length} peserta</p>
 <table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
 <tbody>${rows.map(r => `<tr>${head.map(k => `<td>${esc(r[k] == null ? '' : r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>
@@ -3822,9 +3908,11 @@ function exportXLS() {
 <script src="assets/berita-acara.js"></script>
 <script src="assets/survei-gambar.js"></script>
 <script src="assets/survei.js"></script>
+<script src="assets/kuesioner.js"></script>
 <script src="assets/ceklis.js"></script>
 <script src="assets/emonitoring.js"></script>
 <script src="assets/konfirmasi.js"></script>
+<script src="assets/konfirmasi-tw4.js"></script>
 <script src="assets/tutor.js"></script>
 </body>
 </html>

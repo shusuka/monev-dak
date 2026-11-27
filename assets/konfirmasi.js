@@ -1,5 +1,10 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   KONFIRMASI DATA RUAS — TRIWULAN III
+   KONFIRMASI DATA RUAS — TRIWULAN III (ARSIP)
+
+   Sejak TW IV dibuka, menu Konfirmasi Data milik assets/konfirmasi-tw4.js
+   (window.KONF). Modul ini tetap dimuat sebagai window.KONF3 supaya admin
+   masih bisa membuka, memverifikasi, dan mengunduh laporan TW III; ia tidak
+   lagi menyentuh label menu.
 
    Angka progres tiap ruas diambil dari eMonitoring (assets/data-tw3.js),
    tetapi eMon sering tertinggal dari keadaan lapangan. Menu ini menutup
@@ -404,7 +409,7 @@ function renderPemda() {
 
     <div class="konf-muncul mt-9 flex flex-wrap items-center justify-between gap-3" style="animation-delay:.18s">
       <p class="text-[13px] text-white/55">${d.ruas.length} ruas${d.ruas.length > 1 ? ' — tiap kartu diberi warna berbeda' : ''}</p>
-      <button type="button" onclick="KONF.ulangSemua()" ${SIBUK ? 'disabled' : ''}
+      <button type="button" onclick="KONF3.ulangSemua()" ${SIBUK ? 'disabled' : ''}
         class="inline-flex items-center gap-2 rounded-full border border-rose-400/40 px-4 py-2 text-[12.5px] font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
         Hapus isian &amp; ulang input</button>
@@ -451,7 +456,7 @@ function kartuPemda(kunci, r, i) {
   const st = statusRuas(kunci, r.id);
   const buka = BUKA.has(r.id);
   return `<article id="konf-${aman(r.id)}" ${atributKartu(kunci, st, i, 0.2)}>
-    ${kepalaKartu(kunci, r, st, buka, `KONF.buka('${aman(r.id)}')`, i)}
+    ${kepalaKartu(kunci, r, st, buka, `KONF3.buka('${aman(r.id)}')`, i)}
     ${buka ? `<div class="konf-isi border-t border-white/10 px-5 pb-6 pt-5 md:px-6">${st === 'verif' ? isiTerkunci(kunci, r) : isiPemda(kunci, r, st)}</div>` : ''}
   </article>`;
 }
@@ -487,23 +492,23 @@ function panelPerbaikan(r, c, a, id) {
         <p class="text-[11.5px] font-medium text-emerald-200/85">${c.tipe === 'tgl' ? 'Tanggal PHO tercatat' : 'Angka perbaikan tercatat'}</p>
         <p class="mt-0.5 text-[16px] font-semibold tabular-nums text-white">${fmtNilai(c.tipe, a.v)}</p>
       </div>
-      <button type="button" onclick="KONF.ubahLagi('${id}','${c.k}')" class="rounded-full border border-white/20 px-3.5 py-1.5 text-[12px] font-medium text-white/80 transition hover:bg-white/10">Ubah</button>
+      <button type="button" onclick="KONF3.ubahLagi('${id}','${c.k}')" class="rounded-full border border-white/20 px-3.5 py-1.5 text-[12px] font-medium text-white/80 transition hover:bg-white/10">Ubah</button>
     </div>`;
   }
-  const enter = `onkeydown="if(event.key==='Enter'){event.preventDefault();KONF.terapkan('${id}','${c.k}')}"`;
+  const enter = `onkeydown="if(event.key==='Enter'){event.preventDefault();KONF3.terapkan('${id}','${c.k}')}"`;
   const kotak = c.tipe === 'tgl'
-    ? `<input type="date" value="${aman(a.teks)}" oninput="KONF.isi('${id}','${c.k}',this.value)" ${enter}
+    ? `<input type="date" value="${aman(a.teks)}" oninput="KONF3.isi('${id}','${c.k}',this.value)" ${enter}
          aria-label="Tanggal PHO ${aman(r.nama)}" class="konf-angka__isian" />`
     : `${c.tipe === 'rp' ? '<span class="konf-angka__imbuh">Rp</span>' : ''}
        <input type="text" inputmode="${c.tipe === 'rp' ? 'numeric' : 'decimal'}" autocomplete="off" value="${aman(a.teks)}"
-         placeholder="${c.tipe === 'rp' ? '0' : '0,00'}" oninput="KONF.ketik(this,'${id}','${c.k}')" ${enter}
+         placeholder="${c.tipe === 'rp' ? '0' : '0,00'}" oninput="KONF3.ketik(this,'${id}','${c.k}')" ${enter}
          aria-label="${c.label} terbaru ${aman(r.nama)}" class="konf-angka__isian tabular-nums" />
        ${c.tipe === 'persen' ? '<span class="konf-angka__imbuh">%</span>' : ''}`;
   return `<div class="konf-perbaikan">
     <p class="text-[11.5px] font-medium text-white/55">${c.tipe === 'tgl' ? 'Tanggal PHO' : c.tipe === 'rp' ? 'Nilai terbaru (angka saja)' : 'Persen terbaru (angka saja)'}</p>
     <div class="mt-1.5 flex flex-wrap items-stretch gap-2">
       <div class="konf-angka ${a.galat ? 'konf-angka--galat' : ''}">${kotak}</div>
-      <button type="button" onclick="KONF.terapkan('${id}','${c.k}')" ${SIBUK ? 'disabled' : ''} class="konf-submit">Submit</button>
+      <button type="button" onclick="KONF3.terapkan('${id}','${c.k}')" ${SIBUK ? 'disabled' : ''} class="konf-submit">Submit</button>
     </div>
   </div>`;
 }
@@ -532,7 +537,7 @@ function isiPemda(kunci, r, st) {
           </p>
         </div>
         <div class="konf-segmen" role="radiogroup" aria-label="${c.label}">
-          ${opsi.map(([s, t]) => `<button type="button" role="radio" aria-checked="${a.s === s}" onclick="KONF.pilih('${id}','${c.k}','${s}')"
+          ${opsi.map(([s, t]) => `<button type="button" role="radio" aria-checked="${a.s === s}" onclick="KONF3.pilih('${id}','${c.k}','${s}')"
               class="konf-segmen__opsi ${a.s === s ? 'on' : ''} ${s === 'ok' || s === 'belum' ? 'konf-segmen__opsi--ok' : ''}">${t}</button>`).join('')}
         </div>
       </div>
@@ -545,7 +550,7 @@ function isiPemda(kunci, r, st) {
 
   const lk = LK.map((t, i) => {
     const on = !!w.lk[i];
-    return `<button type="button" role="switch" aria-checked="${on}" onclick="KONF.lk('${id}',${i})"
+    return `<button type="button" role="switch" aria-checked="${on}" onclick="KONF3.lk('${id}',${i})"
         title="Klik untuk menandai ${on ? 'belum lengkap (merah)' : 'lengkap (hijau)'}"
         class="konf-lk ${on ? 'konf-lk--ok' : 'konf-lk--kurang'}">
       <span class="konf-lk__ikon">${on ? IKON_CENTANG : IKON_SERU}</span>${t}
@@ -559,13 +564,13 @@ function isiPemda(kunci, r, st) {
       Isian ini dipulihkan dari perangkat Anda karena penyimpanan terakhir ke server gagal. Klik <strong>Simpan draf</strong> atau <strong>Kirim</strong> untuk mencoba lagi.</div>` : ''}
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="max-w-[560px] text-[13px] leading-[1.6] text-white/60">Periksa lima isian berikut. Bila angka berubah, pilih <strong class="font-semibold text-white/85">Perbarui</strong>, ketik angkanya, lalu klik <strong class="font-semibold text-white/85">Submit</strong>.</p>
-      <button type="button" onclick="KONF.semuaSesuai('${id}')" class="rounded-full border border-teal-300/40 px-4 py-2 text-[12.5px] font-semibold text-teal-200 transition hover:bg-teal-400/10">Tandai semua sesuai eMon</button>
+      <button type="button" onclick="KONF3.semuaSesuai('${id}')" class="rounded-full border border-teal-300/40 px-4 py-2 text-[12.5px] font-semibold text-teal-200 transition hover:bg-teal-400/10">Tandai semua sesuai eMon</button>
     </div>
     <div class="mt-1 divide-y divide-white/[.07]">${baris}</div>
 
     <div class="mt-5">
       <label for="konf-kendala-${id}" class="text-[13.5px] font-medium">Kendala atau permasalahan <span class="font-normal text-white/40">(bila ada)</span></label>
-      <textarea id="konf-kendala-${id}" rows="3" oninput="KONF.kendala('${id}',this.value)" placeholder="Mis. cuaca, keterlambatan material, addendum kontrak"
+      <textarea id="konf-kendala-${id}" rows="3" oninput="KONF3.kendala('${id}',this.value)" placeholder="Mis. cuaca, keterlambatan material, addendum kontrak"
         class="konf-input mt-2 w-full resize-y leading-[1.6]">${aman(w.kendala)}</textarea>
     </div>
 
@@ -578,12 +583,12 @@ function isiPemda(kunci, r, st) {
     <div id="konf-galat-${id}" class="mt-4 hidden rounded-2xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-[13px] leading-[1.6] text-rose-200"></div>
 
     <div class="mt-6 flex flex-wrap items-center justify-end gap-3">
-      ${adaJawaban ? `<button type="button" onclick="KONF.ulangRuas('${id}')" ${SIBUK ? 'disabled' : ''}
+      ${adaJawaban ? `<button type="button" onclick="KONF3.ulangRuas('${id}')" ${SIBUK ? 'disabled' : ''}
         class="mr-auto rounded-full px-3 py-2.5 text-[12.5px] font-medium text-rose-200/80 transition hover:bg-rose-500/10 hover:text-rose-200 disabled:opacity-40">Kosongkan ruas ini</button>` : ''}
       ${st === 'dikirim' ? `<p class="${adaJawaban ? '' : 'mr-auto'} text-[12.5px] text-sky-200/80">Sudah terkirim. Perubahan akan dikirim ulang.</p>` : ''}
-      <button type="button" onclick="KONF.simpan('${id}',false)" ${SIBUK ? 'disabled' : ''}
+      <button type="button" onclick="KONF3.simpan('${id}',false)" ${SIBUK ? 'disabled' : ''}
         class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10 disabled:opacity-40">Simpan draf</button>
-      <button type="button" onclick="KONF.simpan('${id}',true)" ${SIBUK ? 'disabled' : ''}
+      <button type="button" onclick="KONF3.simpan('${id}',true)" ${SIBUK ? 'disabled' : ''}
         class="cta-glow inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-[13px] font-semibold text-black disabled:opacity-40">
         ${SIBUK === r.id ? '<span class="konf-putar"></span>Menyimpan…' : st === 'kembali' ? 'Kirim perbaikan ke pusat' : 'Kirim ke pusat'}
       </button>
@@ -982,27 +987,27 @@ function renderPusat() {
     </div>
 
     <div class="mt-8 flex flex-wrap items-center gap-3">
-      <select onchange="KONF.saring('prov',this.value)" aria-label="Saring provinsi" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
+      <select onchange="KONF3.saring('prov',this.value)" aria-label="Saring provinsi" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
         <option value="">Semua provinsi</option>${prov.map(p => `<option ${SARING.prov === p ? 'selected' : ''}>${aman(p)}</option>`).join('')}
       </select>
-      <select onchange="KONF.saring('status',this.value)" aria-label="Saring status" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
+      <select onchange="KONF3.saring('status',this.value)" aria-label="Saring status" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
         <option value="">Semua status</option>
         ${['dikirim', 'kembali', 'draf', 'verif', 'belum'].map(st => `<option value="${st}" ${SARING.status === st ? 'selected' : ''}>${st === 'draf' ? 'Sebagian / draf' : STATUS[st].label}</option>`).join('')}
       </select>
       <div class="glass flex items-center gap-2 rounded-full px-5 py-2.5">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="h-4 w-4 text-white/50"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="konfCari" value="${aman(SARING.cari)}" oninput="KONF.saring('cari',this.value)" placeholder="Cari daerah" aria-label="Cari daerah"
+        <input id="konfCari" value="${aman(SARING.cari)}" oninput="KONF3.saring('cari',this.value)" placeholder="Cari daerah" aria-label="Cari daerah"
           class="w-40 bg-transparent text-[13px] outline-none placeholder:text-white/40" />
       </div>
       <div class="ml-auto flex flex-wrap gap-2">
-        <button type="button" onclick="KONF.muatUlang()" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Muat ulang</button>
-        <button type="button" onclick="KONF.unduh()" class="cta-glow rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Unduh kertas kerja (.xlsx)</button>
+        <button type="button" onclick="KONF3.muatUlang()" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Muat ulang</button>
+        <button type="button" onclick="KONF3.unduh()" class="cta-glow rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Unduh kertas kerja (.xlsx)</button>
       </div>
     </div>
 
     <div class="glass mt-6 overflow-hidden rounded-3xl">
       ${tampil.length ? tampil.map((x, i) => `
-        <button type="button" onclick="KONF.periksa('${x.kunci}')"
+        <button type="button" onclick="KONF3.periksa('${x.kunci}')"
           class="konf-daerah konf-muncul flex w-full flex-wrap items-center gap-x-5 gap-y-2 border-b border-white/[.07] px-5 py-4 text-left last:border-0 md:px-6"
           style="animation-delay:${Math.min(0.3 + i * 0.025, 0.9).toFixed(3)}s">
           <div class="min-w-[200px] flex-[1.3]">
@@ -1028,14 +1033,14 @@ function renderDetailPusat() {
     if (pertama) BUKA.add(pertama.id);
   }
   WADAH.innerHTML = `
-    <button type="button" onclick="KONF.kembaliDaftar()" class="konf-muncul mb-6 flex items-center gap-2 text-[13px] font-medium text-white/60 transition hover:text-white">
+    <button type="button" onclick="KONF3.kembaliDaftar()" class="konf-muncul mb-6 flex items-center gap-2 text-[13px] font-medium text-white/60 transition hover:text-white">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Semua daerah
     </button>
     <p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">${aman(d.prov)}</p>
     <h1 class="konf-muncul mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[36px]" style="animation-delay:.05s">${aman(d.kab)}</h1>
     <div class="konf-muncul mt-2 flex flex-wrap items-center justify-between gap-3" style="animation-delay:.08s">
       <p class="text-[14px] text-white/60">${n.total} ruas · ${n.verif} terverifikasi · ${n.dikirim} menunggu · ${n.kembali} dikembalikan · ${n.belum + n.draf} belum dikirim pemda</p>
-      ${KONF[kunci] || VERIF[kunci] ? `<button type="button" onclick="KONF.hapusDataDaerah()" ${SIBUK ? 'disabled' : ''}
+      ${KONF[kunci] || VERIF[kunci] ? `<button type="button" onclick="KONF3.hapusDataDaerah()" ${SIBUK ? 'disabled' : ''}
         class="rounded-full border border-rose-400/40 px-4 py-2 text-[12.5px] font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40">Hapus data &amp; minta pemda input ulang</button>` : ''}
     </div>
     <div class="mt-7 space-y-4">${d.ruas.map((r, i) => kartuPusat(kunci, r, i)).join('')}</div>`;
@@ -1045,7 +1050,7 @@ function kartuPusat(kunci, r, i) {
   const st = statusRuas(kunci, r.id);
   const buka = BUKA.has(r.id);
   return `<article id="konf-${aman(r.id)}" ${atributKartu(kunci, st, i, 0.1)}>
-    ${kepalaKartu(kunci, r, st, buka, `KONF.buka('${aman(r.id)}')`, i)}
+    ${kepalaKartu(kunci, r, st, buka, `KONF3.buka('${aman(r.id)}')`, i)}
     ${buka ? `<div class="konf-isi border-t border-white/10 px-5 pb-6 pt-5 md:px-6">${isiPusat(kunci, r, st)}</div>` : ''}
   </article>`;
 }
@@ -1091,8 +1096,8 @@ function isiPusat(kunci, r, st) {
   const kes = KES.map((t, i) => `<div class="flex items-center justify-between gap-3 rounded-2xl bg-white/[.035] px-3.5 py-2.5">
       <span class="text-[13px]">${t}</span>
       <div class="konf-segmen konf-segmen--kecil" role="radiogroup" aria-label="${t}">
-        <button type="button" role="radio" aria-checked="${w.kes[i] === 'S'}" onclick="KONF.kes('${id}',${i},'S')" class="konf-segmen__opsi konf-segmen__opsi--ok ${w.kes[i] === 'S' ? 'on' : ''}">Sesuai</button>
-        <button type="button" role="radio" aria-checked="${w.kes[i] === 'T'}" onclick="KONF.kes('${id}',${i},'T')" class="konf-segmen__opsi ${w.kes[i] === 'T' ? 'on' : ''}">Tidak</button>
+        <button type="button" role="radio" aria-checked="${w.kes[i] === 'S'}" onclick="KONF3.kes('${id}',${i},'S')" class="konf-segmen__opsi konf-segmen__opsi--ok ${w.kes[i] === 'S' ? 'on' : ''}">Sesuai</button>
+        <button type="button" role="radio" aria-checked="${w.kes[i] === 'T'}" onclick="KONF3.kes('${id}',${i},'T')" class="konf-segmen__opsi ${w.kes[i] === 'T' ? 'on' : ''}">Tidak</button>
       </div>
     </div>`).join('');
 
@@ -1120,9 +1125,9 @@ function isiPusat(kunci, r, st) {
         <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/45">Kesesuaian item <span class="normal-case tracking-normal text-white/35">— terisi dari rakor TW II</span></p>
         <div class="mt-2 grid gap-2">${kes}</div>
         <label for="konf-tl-${id}" class="mt-4 block text-[13px] font-medium">Tindak lanjut</label>
-        <textarea id="konf-tl-${id}" rows="2" oninput="KONF.teksPusat('${id}','tl',this.value)" class="konf-input mt-1.5 w-full resize-y">${aman(w.tl)}</textarea>
+        <textarea id="konf-tl-${id}" rows="2" oninput="KONF3.teksPusat('${id}','tl',this.value)" class="konf-input mt-1.5 w-full resize-y">${aman(w.tl)}</textarea>
         <label for="konf-cat-${id}" class="mt-3 block text-[13px] font-medium">Catatan untuk pemda <span class="font-normal text-white/40">(wajib bila dikembalikan)</span></label>
-        <textarea id="konf-cat-${id}" rows="2" oninput="KONF.teksPusat('${id}','catatan',this.value)" class="konf-input mt-1.5 w-full resize-y">${aman(w.catatan)}</textarea>
+        <textarea id="konf-cat-${id}" rows="2" oninput="KONF3.teksPusat('${id}','catatan',this.value)" class="konf-input mt-1.5 w-full resize-y">${aman(w.catatan)}</textarea>
         ${w.catatanLama ? `<p class="mt-1.5 text-[12px] leading-[1.55] text-white/45">Catatan pengembalian sebelumnya: ${aman(w.catatanLama)}</p>` : ''}
       </div>
     </div>
@@ -1130,9 +1135,9 @@ function isiPusat(kunci, r, st) {
     <div class="mt-6 flex flex-wrap items-center justify-end gap-3">
       ${!j || j.status !== 'dikirim' ? `<p class="mr-auto text-[12.5px] text-amber-200/80">${j ? 'Pemda baru menyimpan draf, belum mengirim.' : 'Pemda belum memeriksa ruas ini.'}</p>` : ''}
       ${terkunciMode ? '<p class="mr-auto text-[12.5px] text-emerald-200/80">Sudah terverifikasi. Menyimpan lagi akan memperbarui hasil verifikasi.</p>' : ''}
-      <button type="button" onclick="KONF.putuskan('${id}','dikembalikan')" ${SIBUK ? 'disabled' : ''}
+      <button type="button" onclick="KONF3.putuskan('${id}','dikembalikan')" ${SIBUK ? 'disabled' : ''}
         class="rounded-full border border-rose-400/50 bg-rose-500/10 px-5 py-2.5 text-[13px] font-medium text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-40">Kembalikan ke pemda</button>
-      <button type="button" onclick="KONF.putuskan('${id}','terverifikasi')" ${SIBUK ? 'disabled' : ''}
+      <button type="button" onclick="KONF3.putuskan('${id}','terverifikasi')" ${SIBUK ? 'disabled' : ''}
         class="cta-glow inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-[13px] font-semibold text-black disabled:opacity-40">
         ${SIBUK === r.id ? '<span class="konf-putar"></span>Menyimpan…' : 'Verifikasi'}</button>
     </div>`;
@@ -1362,7 +1367,7 @@ function gambarGalat(e) {
     <p class="mt-2 text-[14px] leading-[1.7] text-white/65">${e && e.code === 'permission-denied'
       ? 'Basis data menolak permintaan. Aturan Firestore untuk koleksi konfirmasi belum dipasang — tempel ulang firestore.rules di Firebase Console.'
       : 'Periksa koneksi internet, lalu muat ulang.'}</p>
-    <button type="button" onclick="KONF.muatUlang()" class="mt-5 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Coba lagi</button>
+    <button type="button" onclick="KONF3.muatUlang()" class="mt-5 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Coba lagi</button>
   </div>`;
 }
 
@@ -1371,27 +1376,10 @@ function gambarMemuat() {
     `<div class="glass konf-kerangka h-28 rounded-3xl" style="animation-delay:${i * 0.12}s"></div>`).join('')}</div>`;
 }
 
-function tandaiNav() {
-  if (!akunSaya() || iniPusat()) {
-    setLabelNav('');
-    return;
-  }
-  const k = kunciSaya();
-  const n = DATA[k] ? hitungDaerah(k) : null;
-  if (!n || !n.total) { setLabelNav(''); return; }
-  const terkirim = n.dikirim + n.verif;
-  setLabelNav(terkirim === n.total ? 'hijau' : terkirim === 0 ? 'merah' : 'kuning');
-}
+/* Label menu dipegang modul TW IV; arsip ini tidak menandainya. */
+function tandaiNav() {}
 
-/** Label NEW di menu: merah (belum dikirim), kuning (sebagian), hijau (semua terkirim). */
-function setLabelNav(warna) {
-  els('[data-nav="konfirmasi"]').forEach(b => {
-    b.classList.remove('nav-belum', 'nav-new', 'nav-new--merah', 'nav-new--kuning', 'nav-new--hijau');
-    if (warna) b.classList.add('nav-new', 'nav-new--' + warna);
-  });
-}
-
-window.KONF = {
+window.KONF3 = {
   /** Menu aplikasi: pemda melihat daerahnya, petugas PFID melihat semua. */
   async render() {
     MODE_ADMIN = false;
@@ -1410,7 +1398,7 @@ window.KONF = {
   /** Tab di panel admin. */
   async renderAdmin(paksa) {
     MODE_ADMIN = true;
-    WADAH = el('#adKonf');
+    WADAH = el('#adKonf3');
     if (!WADAH) return;
     gambarMemuat();
     try { await muatSemua(paksa); renderPusat(); }
@@ -1426,9 +1414,7 @@ window.KONF = {
     return hitungDaerah(k);
   },
 
-  syncNav() {
-    els('[data-nav="konfirmasi"]').forEach(b => b.classList.toggle('hidden', !akunSaya()));
-  },
+  syncNav() {},
 
   reset() {
     KONF = {}; VERIF = {}; DIMUAT = {}; BUKA = new Set(); EDIT = {}; PUTUS = {};
@@ -1444,7 +1430,7 @@ window.KONF = {
   periksa(kunci) {
     PILIH = kunci; BUKA = new Set(); PUTUS = {};
     renderDetailPusat();
-    (MODE_ADMIN ? el('#adKonf') : WADAH).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    (MODE_ADMIN ? el('#adKonf3') : WADAH).scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   kembaliDaftar() { PILIH = null; BUKA = new Set(); renderPusat(); },
   kes(id, i, v) {

@@ -13,8 +13,12 @@
    sendiri, bukan menambah baris baru. Tiap triwulan punya koleksi sendiri
    supaya pemda mengisi ulang dari kosong tanpa menimpa penilaian lama:
      TW II  → `survei/{uid}`      (ditutup, tinggal dibaca admin)
-     TW III → `surveiTw3/{pid}`   (aktif; pid = akun asal, sehingga sesi
-                                   masuk-dengan-nama tetap satu dokumen)
+     TW III → `surveiTw3/{pid}`   (ditutup)
+     TW IV  → `surveiTw4/{pid}`   (aktif; pid = akun asal, sehingga sesi
+                                   masuk-dengan-nama tetap satu dokumen).
+                                   Rekamannya juga memuat `tinjau`: jawaban
+                                   yang ditandai di halaman periksa dan lama
+                                   pengisian, untuk membaca pengisian asal.
    ═══════════════════════════════════════════════════════════════════════ */
 (() => {
 'use strict';
@@ -23,9 +27,9 @@ const LS_SURVEI = 'monevdak_survei';
 const CDN_PIZZIP = 'https://unpkg.com/pizzip@3.2.0/dist/pizzip.min.js';
 
 /* Triwulan yang sedang diisi pemda, dan nama koleksinya per triwulan. */
-const TW_ISI = 3;
-const KOLEKSI = { 2: 'survei', 3: 'surveiTw3' };
-const LABEL_TW = { 2: 'TW II', 3: 'TW III' };
+const TW_ISI = 4;
+const KOLEKSI = { 2: 'survei', 3: 'surveiTw3', 4: 'surveiTw4' };
+const LABEL_TW = { 2: 'TW II', 3: 'TW III', 4: 'TW IV' };
 const judulKegiatan = tw => `Rapat Koordinasi ${LABEL_TW[tw]} DAK Fisik Bidang Konektivitas Subbidang Jalan TA 2026`;
 
 /* Empat wajah untuk skala 1–4; angka saja terasa dingin dan lambat dibaca. */
@@ -154,7 +158,7 @@ async function ambilSurveiSaya() {
   return bacaLokal()[uid] || null;
 }
 
-async function kirimSurvei(jawaban) {
+async function kirimSurvei(jawaban, tinjau) {
   const uid = idSaya();
   if (!uid) throw new Error('Akun tidak dikenali.');
   const rekaman = {
@@ -164,7 +168,8 @@ async function kirimSurvei(jawaban) {
     kab: ME.kab || '',
     email: ME.email || '',
     jawaban,
-    indeks: indeksKepuasan(jawaban)
+    indeks: indeksKepuasan(jawaban),
+    tinjau: tinjau || null
   };
   if (pakaiFirebase()) {
     const { doc, setDoc, serverTimestamp } = store.fs;
@@ -202,6 +207,12 @@ async function hapusSurvei(id, tw = TW_REKAP) {
 
 /* ═══════════════════════════════════════════════════════════════
    2. TAMPILAN PENGISIAN — satu pertanyaan satu layar
+
+   TW IV: pertanyaan dikelompokkan dalam lima tahap yang terlihat di atas
+   kartu, jawaban skala diberi warna sesuai nilainya, dan angka 1–5 di
+   papan ketik langsung memilih jawaban. Sebelum dikirim, halaman periksa
+   menahan kiriman bila ada nilai rendah atau tanda pengisian asal:
+   pengisi harus memastikan jawabannya dulu (kejadian TW III).
    ═══════════════════════════════════════════════════════════════ */
 let IDX      = 0;        // pertanyaan yang sedang tampil
 let JAWAB    = {};
@@ -210,22 +221,51 @@ let DIMUAT   = false;
 let DIPERIKSA = false;   // status pengisian sudah pernah ditanyakan ke server
 let TINJAU   = false;    // halaman periksa sebelum kirim
 let GALAT    = '';
+let MULAI    = 0;        // waktu pertanyaan pertama tampil, untuk deteksi isi kilat
+let YAKIN    = false;    // pengisi sudah mencentang "jawaban sudah sesuai"
+
+/* Tahap pengisian, berurutan mengikuti PERTANYAAN. */
+const TAHAP = [
+  { judul: 'Kontak',            kunci: ['hp'] },
+  { judul: 'Unsur pelayanan',   kunci: UNSUR },
+  { judul: 'Integritas',        kunci: ['biaya', 'imbalan'] },
+  { judul: 'Masukan',           kunci: ['kurang', 'berkesan', 'harapan'] },
+  { judul: 'Petugas',           kunci: ['deskWilayah', 'skorWilayah', 'alasanWilayah', 'deskVerifikator', 'skorVerifikator', 'alasanVerifikator'] }
+];
+const tahapDari = k => TAHAP.findIndex(t => t.kunci.includes(k));
+
+/* Arti tiap bintang, supaya angka 1–5 tidak ditebak-tebak. */
+const ARTI_BINTANG = ['Sangat kurang', 'Kurang', 'Cukup', 'Baik', 'Sangat baik'];
+/* Pasangan skor dan alasannya: skor rendah wajib disertai alasan. */
+const ALASAN_SKOR = { skorWilayah: 'alasanWilayah', skorVerifikator: 'alasanVerifikator' };
+const ALASAN_MIN = 15;
+const DETIK_KILAT = 60;
 
 const GAYA = `
 <style>
   @keyframes svMasuk  { from { opacity:0; transform: translateY(14px) } to { opacity:1; transform:none } }
-  @keyframes svPop    { 0% { transform: scale(1) } 45% { transform: scale(1.16) } 100% { transform: scale(1.06) } }
+  @keyframes svPop    { 0% { transform: scale(1) } 45% { transform: scale(1.12) } 100% { transform: scale(1.04) } }
   @keyframes svDenyut { 0%,100% { transform: scale(1); opacity:.55 } 50% { transform: scale(1.35); opacity:0 } }
   @keyframes svCentang{ from { stroke-dashoffset: 40 } to { stroke-dashoffset: 0 } }
   @keyframes svApung  { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+  @keyframes svGetar  { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-4px) } 75% { transform: translateX(4px) } }
   .sv-masuk  { animation: svMasuk .35s cubic-bezier(.22,1,.36,1) both }
-  .sv-pop    { animation: svPop .4s cubic-bezier(.34,1.56,.64,1) both }
+  .sv-pop    { animation: svPop .38s cubic-bezier(.34,1.56,.64,1) both }
   .sv-denyut { animation: svDenyut 1.1s ease-out infinite }
   .sv-apung  { animation: svApung 3s ease-in-out infinite }
   .sv-centang{ stroke-dasharray:40; animation: svCentang .5s ease-out .1s both }
+  .sv-getar  { animation: svGetar .35s ease-in-out 2 }
   .sv-opsi   { transition: transform .18s cubic-bezier(.34,1.56,.64,1), background-color .18s, border-color .18s }
   .sv-opsi:hover { transform: translateY(-3px) }
   .sv-opsi:active { transform: scale(.97) }
+  .sv-opsi:focus-visible, .sv-tahap:focus-visible { outline: 2px solid #fff; outline-offset: 3px }
+  /* Ubin skala diwarnai sesuai nilainya (merah → hijau) saat dipilih, supaya
+     nilai rendah terlihat rendah sebelum pengisi melanjutkan. */
+  .sv-skala.on { background: color-mix(in srgb, var(--w) 22%, transparent); border-color: var(--w) }
+  .sv-skala.on .sv-skala__angka { color: var(--w) }
+  .sv-tombol-angka { display:inline-flex; min-width:1.25rem; height:1.25rem; align-items:center; justify-content:center;
+    border-radius:.35rem; border:1px solid rgba(255,255,255,.25); font-size:10.5px; color:rgba(255,255,255,.6) }
+  @media (prefers-reduced-motion: reduce) { .sv-masuk, .sv-pop, .sv-getar, .sv-apung, .sv-denyut { animation: none } }
 </style>`;
 
 const KELAS_TOMBOL = 'rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/80 transition hover:bg-white/10';
@@ -239,41 +279,86 @@ const terisi = k => {
 
 const belumTerisi = () => PERTANYAAN.filter(p => !terisi(p.k));
 
+/** Jawaban yang perlu dipastikan sebelum dikirim.
+    `wajib` menahan tombol kirim sampai diperbaiki; `pastikan` cukup
+    dikonfirmasi pengisi lewat kotak centang. */
+function periksaJawaban(J) {
+  const hasil = [];
+  const tambah = (k, berat, teks) => hasil.push({ k, i: PERTANYAAN.findIndex(p => p.k === k), berat, teks });
+  PERTANYAAN.forEach(p => {
+    const v = Number(J[p.k]);
+    if (p.tipe === 'skala' && v >= 1 && v <= 2) {
+      tambah(p.k, 'pastikan', `Nilai ${v} dari 4 (${v === 1 ? p.kiri : 'mendekati ' + p.kiri.toLowerCase()}) untuk ${NAMA_UNSUR[p.k] ? NAMA_UNSUR[p.k][1].toLowerCase() : 'pertanyaan ini'}.`);
+    }
+    if (p.tipe === 'bintang' && v >= 1 && v <= 2) {
+      tambah(p.k, 'pastikan', `${v} bintang (${ARTI_BINTANG[v - 1].toLowerCase()}) untuk ${p.judul.replace(/^Skor pelayanan /, '').toLowerCase()}.`);
+      const ka = ALASAN_SKOR[p.k];
+      if (ka && String(J[ka] || '').trim().length < ALASAN_MIN) {
+        tambah(ka, 'wajib', `Skor rendah perlu alasan yang jelas, paling sedikit ${ALASAN_MIN} huruf, supaya bisa kami tindak lanjuti.`);
+      }
+    }
+  });
+  if (J.biaya === 'Ada Penarikan') tambah('biaya', 'pastikan', 'Anda menyatakan ada penarikan biaya. Laporan ini akan ditindaklanjuti.');
+  if (J.imbalan === 'Ya') tambah('imbalan', 'pastikan', 'Anda menyatakan ada petugas yang meminta imbalan. Laporan ini akan ditindaklanjuti.');
+
+  const unsur = UNSUR.map(k => Number(J[k])).filter(Boolean);
+  if (unsur.length === UNSUR.length && new Set(unsur).size === 1 && unsur[0] <= 2) {
+    tambah(UNSUR[0], 'pastikan', `Ketujuh unsur pelayanan bernilai sama (${unsur[0]}). Pastikan tiap pertanyaan sudah dibaca.`);
+  }
+  if (MULAI && !TERKIRIM && (Date.now() - MULAI) / 1000 < DETIK_KILAT) {
+    hasil.push({ k: '', i: 0, berat: 'pastikan', teks: `Survei diisi kurang dari ${DETIK_KILAT} detik. Mohon baca ulang jawaban di atas sebelum mengirim.` });
+  }
+  return hasil;
+}
+
 function render() {
   const wadah = el('#view-survei');
   if (!wadah) return;
   if (!ME) { wadah.innerHTML = ''; return; }
 
   if (TERKIRIM && !TINJAU && IDX < 0) { wadah.innerHTML = GAYA + viewTerimaKasih(); pasangTerimaKasih(); return; }
+  if (!MULAI) MULAI = Date.now();
 
   wadah.innerHTML = GAYA + `
-    <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Survei kepuasan</p>
+    <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-fuchsia-300/80">Survei kepuasan · ${aman(LABEL_TW[TW_ISI])}</p>
     <h1 class="mt-3 max-w-[760px] text-[26px] font-semibold leading-[1.2] tracking-[-0.02em] md:text-[34px]">
-      Kuesioner kepuasan pemerintah daerah
+      Bagaimana pelayanan kami di rapat koordinasi ini?
     </h1>
     <p class="mt-3 max-w-[680px] text-[15px] text-white/65">${aman(judulKegiatan(TW_ISI))}</p>
-    <p class="mt-2 text-[13px] text-white/45">
-      ${aman(ME.nama)} · ${aman(ME.kab)}${ME.prov ? ', ' + aman(ME.prov) : ''} · ${aman(ME.email || '—')}
-      <span class="ml-1 text-white/30">— diambil dari akun Anda, tidak perlu diketik lagi.</span>
+    <p class="mt-2 text-[13px] text-white/50">
+      ${aman(ME.nama)} · ${aman(ME.kab)}${ME.prov ? ', ' + aman(ME.prov) : ''} · ${aman(ME.email || '-')}
+      <span class="ml-1 text-white/40">(dari akun Anda)</span>
     </p>
-    ${GALAT ? `<div class="mt-6 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-[13px] text-rose-200">${aman(GALAT)}</div>` : ''}
+    ${GALAT ? `<div class="mt-6 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-[13px] text-rose-200" role="alert">${aman(GALAT)}</div>` : ''}
     <div id="svIsi" class="mt-8"></div>`;
 
   el('#svIsi').innerHTML = TINJAU ? viewTinjau() : viewPertanyaan();
   if (TINJAU) pasangTinjau(); else pasangPertanyaan();
 }
 
-function bilahKemajuan() {
+/** Lima tahap di atas kartu: yang selesai hijau, yang aktif putih. Tiap
+    tahap bisa diketuk untuk melompat ke pertanyaan pertamanya. */
+function bilahTahap() {
+  const kini = TINJAU ? -1 : tahapDari(PERTANYAAN[IDX].k);
   const sudah = PERTANYAAN.filter(p => terisi(p.k)).length;
-  const persen = Math.round(sudah / PERTANYAAN.length * 100);
   return `
-    <div class="mb-6">
-      <div class="flex items-center justify-between text-[12px] text-white/45">
-        <span>Pertanyaan ${Math.min(IDX + 1, PERTANYAAN.length)} dari ${PERTANYAAN.length}</span>
-        <span>${sudah} terjawab</span>
+    <div class="mb-7">
+      <div class="flex items-center justify-between text-[12px] text-white/50">
+        <span>${TINJAU ? 'Periksa sebelum kirim' : `Pertanyaan ${IDX + 1} dari ${PERTANYAAN.length}`}</span>
+        <span>${sudah}/${PERTANYAAN.length} terjawab</span>
       </div>
-      <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div class="h-full rounded-full bg-white transition-all duration-500" style="width:${persen}%"></div>
+      <div class="mt-2.5 grid gap-1.5" style="grid-template-columns:${TAHAP.map(t => t.kunci.length + 'fr').join(' ')}">
+        ${TAHAP.map((t, i) => {
+          const n = t.kunci.filter(terisi).length;
+          const beres = n === t.kunci.length;
+          return `<button type="button" data-tahap="${i}" aria-label="Tahap ${aman(t.judul)}, ${n} dari ${t.kunci.length} terjawab"
+              class="sv-tahap group min-w-0 rounded-md text-left">
+            <span class="block h-1.5 overflow-hidden rounded-full ${i === kini ? 'bg-white/25' : 'bg-white/10'}">
+              <span class="block h-full rounded-full transition-all duration-500 ${beres ? 'bg-emerald-400' : 'bg-white'}" style="width:${Math.round(n / t.kunci.length * 100)}%"></span>
+            </span>
+            <span class="mt-1.5 hidden truncate text-[11px] sm:block ${i === kini ? 'font-semibold text-white' : beres ? 'text-emerald-300/80' : 'text-white/45'} group-hover:text-white">${aman(t.judul)}</span>
+          </button>`;
+        }).join('')}
       </div>
     </div>`;
 }
@@ -285,25 +370,25 @@ function viewPertanyaan() {
 
   if (p.tipe === 'skala') {
     isi = `
-      <div class="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4" role="radiogroup" aria-label="${aman(p.judul)}">
         ${[1, 2, 3, 4].map(n => {
           const on = Number(nilai) === n;
-          return `<button data-nilai="${n}" class="sv-opsi ${on ? 'sv-pop border-white bg-white/[0.14]' : 'border-white/12 bg-white/[0.04] hover:border-white/35'} relative rounded-3xl border px-3 py-6 text-center">
-            <span class="block text-[30px] leading-none">${WAJAH[n - 1]}</span>
-            <span class="mt-3 block text-[20px] font-semibold ${on ? 'text-white' : 'text-white/70'}">${n}</span>
-            ${on ? '<span class="absolute inset-0 rounded-3xl ring-2 ring-white/70"></span>' : ''}
+          return `<button type="button" role="radio" aria-checked="${on}" data-nilai="${n}" style="--w:${WARNA_SKALA[n - 1]}"
+              class="sv-opsi sv-skala ${on ? 'on sv-pop' : 'hover:border-white/35'} relative rounded-3xl border border-white/12 bg-white/[0.04] px-3 py-5 text-center">
+            <span class="block text-[30px] leading-none" aria-hidden="true">${WAJAH[n - 1]}</span>
+            <span class="sv-skala__angka mt-2.5 block text-[22px] font-semibold ${on ? '' : 'text-white/75'}">${n}</span>
+            <span class="mt-1 block min-h-[2.4em] text-[11.5px] leading-tight text-white/55">${n === 1 ? aman(p.kiri) : n === 4 ? aman(p.kanan) : ''}</span>
           </button>`;
         }).join('')}
       </div>
-      <div class="mt-3 flex items-center justify-between text-[12px] text-white/40">
-        <span>${aman(p.kiri)}</span><span>${aman(p.kanan)}</span>
-      </div>`;
+      <p class="mt-3 hidden text-[12px] text-white/40 sm:block">Tekan <span class="sv-tombol-angka">1</span> sampai <span class="sv-tombol-angka">4</span> di papan ketik untuk memilih.</p>`;
   } else if (p.tipe === 'pilih') {
     isi = `
-      <div class="mt-7 grid gap-2.5 ${p.opsi.length > 2 ? 'sm:grid-cols-2' : ''}">
-        ${p.opsi.map(o => {
+      <div class="mt-7 grid gap-2.5 ${p.opsi.length > 2 ? 'sm:grid-cols-2' : ''}" role="radiogroup" aria-label="${aman(p.judul)}">
+        ${p.opsi.map((o, i) => {
           const on = nilai === o;
-          return `<button data-opsi="${aman(o)}" class="sv-opsi ${on ? 'sv-pop border-white bg-white/[0.14]' : 'border-white/12 bg-white/[0.04] hover:border-white/35'} flex items-center gap-3 rounded-2xl border px-5 py-4 text-left">
+          return `<button type="button" role="radio" aria-checked="${on}" data-opsi="${aman(o)}" class="sv-opsi ${on ? 'sv-pop border-white bg-white/[0.14]' : 'border-white/12 bg-white/[0.04] hover:border-white/35'} flex min-h-[52px] items-center gap-3 rounded-2xl border px-5 py-4 text-left">
+            <span class="sv-tombol-angka hidden sm:inline-flex">${i + 1}</span>
             <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? 'border-white bg-white' : 'border-white/30'}">
               ${on ? '<svg viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3"><path class="sv-centang" d="m5 13 4 4L19 7"/></svg>' : ''}
             </span>
@@ -312,46 +397,48 @@ function viewPertanyaan() {
         }).join('')}
       </div>`;
   } else if (p.tipe === 'bintang') {
+    const v = Number(nilai) || 0;
     isi = `
-      <div class="mt-7 flex flex-wrap items-center gap-2">
+      <div class="mt-7 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="${aman(p.judul)}">
         ${[1, 2, 3, 4, 5].map(n => {
-          const on = Number(nilai) >= n;
-          const dipilih = Number(nilai) === n;
-          return `<button data-bintang="${n}" class="sv-opsi ${dipilih ? 'sv-pop' : ''} rounded-2xl border ${on ? 'border-amber-300/60 bg-amber-300/15' : 'border-white/12 bg-white/[0.04] hover:border-white/35'} px-4 py-3">
-            <svg viewBox="0 0 24 24" class="h-7 w-7 ${on ? 'text-amber-300' : 'text-white/25'}" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          const on = v >= n;
+          return `<button type="button" role="radio" aria-checked="${v === n}" aria-label="${n} bintang, ${ARTI_BINTANG[n - 1]}" data-bintang="${n}"
+              class="sv-opsi ${v === n ? 'sv-pop' : ''} flex h-[52px] w-[52px] items-center justify-center rounded-2xl border ${on ? 'border-amber-300/60 bg-amber-300/15' : 'border-white/12 bg-white/[0.04] hover:border-white/35'}">
+            <svg viewBox="0 0 24 24" class="h-7 w-7 ${on ? 'text-amber-300' : 'text-white/25'}" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3.6l2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 10l6-.8z"/>
             </svg>
           </button>`;
         }).join('')}
-        <span class="ml-2 text-[13px] text-white/55">${nilai ? aman(nilai) + ' dari 5' : 'belum dinilai'}</span>
+        <span class="ml-2 text-[14px] font-medium ${v && v <= 2 ? 'text-rose-300' : 'text-white/70'}">${v ? `${v} dari 5 · ${ARTI_BINTANG[v - 1]}` : 'belum dinilai'}</span>
       </div>`;
   } else {
     const baris = p.tipe === 'paragraf' ? 4 : 2;
+    const skorRendah = Object.entries(ALASAN_SKOR).find(([s, a]) => a === p.k && Number(JAWAB[s]) >= 1 && Number(JAWAB[s]) <= 2);
     isi = `
       <div class="mt-6">
-        <textarea id="svTeks" rows="${baris}" placeholder="${aman(p.contoh || 'Tulis jawaban Anda di sini…')}" class="${KELAS_ISIAN} resize-none">${aman(nilai || '')}</textarea>
+        <textarea id="svTeks" rows="${baris}" placeholder="${aman(p.contoh || 'Tulis jawaban Anda di sini')}" aria-label="${aman(p.judul)}" class="${KELAS_ISIAN} resize-none">${aman(nilai || '')}</textarea>
+        ${skorRendah ? `<p class="mt-2 text-[12.5px] text-amber-200/90">Anda memberi ${JAWAB[skorRendah[0]]} bintang. Ceritakan apa yang kurang, paling sedikit ${ALASAN_MIN} huruf.</p>` : ''}
       </div>`;
   }
 
-  const p2 = PERTANYAAN[IDX];
   return `
   <div class="sv-masuk glass rounded-3xl p-6 md:p-9">
-    ${bilahKemajuan()}
+    ${bilahTahap()}
     <div class="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-7">
-      ${window.SV_GAMBAR ? `<div class="sv-gambar shrink-0" aria-hidden="true">${window.SV_GAMBAR(p2.k)}</div>` : ''}
+      ${window.SV_GAMBAR ? `<div class="sv-gambar shrink-0" aria-hidden="true">${window.SV_GAMBAR(p.k)}</div>` : ''}
       <div class="min-w-0 flex-1 text-center sm:text-left">
-        ${p2.bagian ? `<p class="mb-3 inline-block rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">${aman(p2.bagian)}</p>` : ''}
-        <h2 class="max-w-[680px] text-[19px] font-semibold leading-[1.45] md:text-[21px]">${aman(p2.judul)}</h2>
-        ${p2.petunjuk ? `<p class="mt-2 max-w-[620px] text-[13px] text-white/45">${aman(p2.petunjuk)}</p>` : ''}
+        <p class="mb-3 inline-block rounded-full bg-white/10 px-3 py-1 text-[11.5px] font-medium text-white/70">${aman(p.bagian || TAHAP[tahapDari(p.k)].judul)}</p>
+        <h2 class="max-w-[680px] text-[19px] font-semibold leading-[1.45] md:text-[21px]">${aman(p.judul)}</h2>
+        ${p.petunjuk ? `<p class="mt-2 max-w-[620px] text-[13px] text-white/50">${aman(p.petunjuk)}</p>` : ''}
       </div>
     </div>
     ${isi}
     <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
-      <button id="svMundur" class="${KELAS_TOMBOL}"${IDX === 0 ? ' disabled style="opacity:.35"' : ''}>Kembali</button>
+      <button type="button" id="svMundur" class="${KELAS_TOMBOL}"${IDX === 0 ? ' disabled style="opacity:.35"' : ''}>Kembali</button>
       <div class="flex flex-wrap items-center gap-3">
         ${TERKIRIM || PERTANYAAN.every(x => terisi(x.k))
-          ? '<button id="svKeTinjau" class="' + KELAS_TOMBOL + '">Periksa semua jawaban</button>' : ''}
-        <button id="svMaju" class="${KELAS_UTAMA}">${IDX === PERTANYAAN.length - 1 ? 'Selesai' : 'Lanjut'}</button>
+          ? '<button type="button" id="svKeTinjau" class="' + KELAS_TOMBOL + '">Periksa semua jawaban</button>' : ''}
+        <button type="button" id="svMaju" class="${KELAS_UTAMA}">${IDX === PERTANYAAN.length - 1 ? 'Periksa jawaban' : 'Lanjut'}</button>
       </div>
     </div>
   </div>`;
@@ -359,25 +446,49 @@ function viewPertanyaan() {
 
 function lanjut() {
   GALAT = '';
-  if (IDX >= PERTANYAAN.length - 1) { TINJAU = true; render(); return; }
+  if (IDX >= PERTANYAAN.length - 1) { TINJAU = true; YAKIN = false; render(); return; }
   IDX++;
   render();
 }
 
+/* Pintasan papan ketik untuk pertanyaan pilihan; dipasang sekali. */
+let PINTASAN = false;
+function pasangPintasan() {
+  if (PINTASAN) return;
+  PINTASAN = true;
+  document.addEventListener('keydown', e => {
+    const wadah = el('#view-survei');
+    if (!wadah || wadah.classList.contains('hidden') || TINJAU || IDX < 0) return;
+    if (e.target && /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const n = Number(e.key);
+    if (!n) return;
+    const t = el(`#svIsi [data-nilai="${n}"]`) || el(`#svIsi [data-bintang="${n}"]`) || els('#svIsi [data-opsi]')[n - 1];
+    if (t) { e.preventDefault(); t.click(); }
+  });
+}
+
 function pasangPertanyaan() {
   const p = PERTANYAAN[IDX];
+  pasangPintasan();
 
-  /* Pilihan langsung melompat ke pertanyaan berikutnya — jedanya disengaja
-     supaya animasi tombolnya sempat terlihat dulu. */
-  const pilih = nilai => {
+  /* Pilihan langsung melompat ke pertanyaan berikutnya. Jedanya disengaja
+     supaya warna pilihan sempat terlihat dulu; nilai rendah diberi jeda
+     lebih lama agar pengisi sadar apa yang baru dipilihnya. */
+  const pilih = (nilai, rendah) => {
     JAWAB[p.k] = nilai;
     render();
-    setTimeout(lanjut, 380);
+    setTimeout(() => { if (PERTANYAAN[IDX] === p && !TINJAU) lanjut(); }, rendah ? 900 : 380);
   };
 
-  els('#svIsi [data-nilai]').forEach(t => t.onclick = () => pilih(Number(t.dataset.nilai)));
-  els('#svIsi [data-opsi]').forEach(t => t.onclick = () => pilih(t.dataset.opsi));
-  els('#svIsi [data-bintang]').forEach(t => t.onclick = () => pilih(Number(t.dataset.bintang)));
+  els('#svIsi [data-nilai]').forEach(t => t.onclick = () => pilih(Number(t.dataset.nilai), Number(t.dataset.nilai) <= 2));
+  els('#svIsi [data-opsi]').forEach(t => t.onclick = () => pilih(t.dataset.opsi, false));
+  els('#svIsi [data-bintang]').forEach(t => t.onclick = () => pilih(Number(t.dataset.bintang), Number(t.dataset.bintang) <= 2));
+  els('#svIsi [data-tahap]').forEach(t => t.onclick = () => {
+    const tahap = TAHAP[Number(t.dataset.tahap)];
+    const tuju = tahap.kunci.find(k => !terisi(k)) || tahap.kunci[0];
+    IDX = PERTANYAAN.findIndex(x => x.k === tuju); GALAT = ''; render();
+  });
 
   const teks = el('#svTeks');
   if (teks) {
@@ -394,50 +505,81 @@ function pasangPertanyaan() {
     lanjut();
   };
   const tinjau = el('#svKeTinjau');
-  if (tinjau) tinjau.onclick = () => { TINJAU = true; GALAT = ''; render(); };
+  if (tinjau) tinjau.onclick = () => { TINJAU = true; YAKIN = false; GALAT = ''; render(); };
 }
 
 /* ── halaman periksa sebelum kirim ──────────────────────────── */
+function tampilJawaban(p, v) {
+  if (p.tipe === 'skala') return `${WAJAH[Number(v) - 1] || ''} ${v} · ${Number(v) >= 3 ? p.kanan : p.kiri}`;
+  if (p.tipe === 'bintang') return `${'★'.repeat(Number(v) || 0)} ${v} · ${ARTI_BINTANG[Number(v) - 1] || ''}`;
+  return v;
+}
+
 function viewTinjau() {
   const kurang = belumTerisi();
   const ikm = indeksKepuasan(JAWAB);
+  const cek = periksaJawaban(JAWAB);
+  const wajib = cek.filter(c => c.berat === 'wajib');
+  const pastikan = cek.filter(c => c.berat === 'pastikan');
+  const ditandai = new Set(cek.map(c => c.k));
+  const bisaKirim = !kurang.length && !wajib.length && (!pastikan.length || YAKIN);
+
   return `
   <div class="sv-masuk space-y-5">
     <div class="glass rounded-3xl p-6 md:p-8">
+      ${bilahTahap()}
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 class="text-[19px] font-semibold">Periksa sekali lagi</h2>
-          <p class="mt-1 text-[13px] text-white/50">Ketuk baris mana pun untuk memperbaikinya.</p>
+          <p class="mt-1 text-[13px] text-white/55">Ketuk baris mana pun untuk mengubahnya.</p>
         </div>
         <div class="text-right">
-          <p class="text-[11px] uppercase tracking-[0.16em] text-white/45">Indeks kepuasan Anda</p>
-          <p class="text-[30px] font-semibold tabular-nums">${ikm == null ? '—' : ikm}</p>
-          <p class="text-[12px] text-white/50">${aman(MUTU(ikm))}</p>
+          <p class="text-[12px] text-white/50">Indeks kepuasan Anda</p>
+          <p class="text-[30px] font-semibold tabular-nums" style="color:${WARNA_MUTU[HURUF_MUTU(ikm)] || '#fff'}">${ikm == null ? '-' : ikm}</p>
+          <p class="text-[12px] text-white/55">${aman(MUTU(ikm))}</p>
         </div>
       </div>
 
-      <div class="mt-6 divide-y divide-white/8">
-        ${PERTANYAAN.map((p, i) => {
-          const v = JAWAB[p.k];
-          const ada = terisi(p.k);
-          const tampil = p.tipe === 'skala' ? `${WAJAH[Number(v) - 1] || ''} ${v} — ${Number(v) >= 3 ? p.kanan : p.kiri}`
-                       : p.tipe === 'bintang' ? '★'.repeat(Number(v) || 0) + ' ' + (v || '')
-                       : v;
-          return `<button data-ke="${i}" class="flex w-full items-start justify-between gap-4 py-3 text-left transition hover:bg-white/[0.04]">
-            <span class="max-w-[62%] text-[13px] leading-relaxed text-white/55">${aman(p.judul)}</span>
-            <span class="text-right text-[13px] ${ada ? 'font-medium text-white' : 'text-rose-300'}">${ada ? aman(tampil) : 'belum dijawab'}</span>
-          </button>`;
-        }).join('')}
+      ${cek.length ? `<div class="mt-6 rounded-2xl border ${wajib.length ? 'border-rose-400/45 bg-rose-500/[.09]' : 'border-amber-300/45 bg-amber-400/[.08]'} px-5 py-4" role="alert">
+        <p class="text-[14px] font-semibold ${wajib.length ? 'text-rose-100' : 'text-amber-100'}">${wajib.length
+          ? 'Ada jawaban yang perlu dilengkapi sebelum dikirim'
+          : `Ada ${pastikan.length} jawaban yang perlu Anda pastikan`}</p>
+        <p class="mt-1 text-[12.5px] leading-[1.6] text-white/65">Nilai rendah tetap boleh dikirim bila memang begitu penilaian Anda. Kami hanya ingin memastikan tidak ada yang salah pilih.</p>
+        <ul class="mt-3 space-y-2">${cek.map(c => `
+          <li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+            <span class="flex min-w-0 flex-1 gap-2 text-[13px] leading-[1.55] ${c.berat === 'wajib' ? 'text-rose-100' : 'text-amber-50/90'}">
+              <span aria-hidden="true">${c.berat === 'wajib' ? '●' : '○'}</span><span>${aman(c.teks)}</span></span>
+            ${c.k ? `<button type="button" data-ke="${c.i}" class="shrink-0 text-[12.5px] font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white">${c.berat === 'wajib' ? 'Lengkapi' : 'Ubah'}</button>` : ''}
+          </li>`).join('')}</ul>
+        ${pastikan.length && !wajib.length ? `<label class="mt-4 flex cursor-pointer items-start gap-3 rounded-xl bg-black/20 px-3.5 py-3">
+          <input id="svYakin" type="checkbox" ${YAKIN ? 'checked' : ''} class="mt-0.5 h-5 w-5 shrink-0 accent-amber-300" />
+          <span class="text-[13px] leading-[1.55] text-white/85">Saya sudah membaca ulang. Jawaban di atas memang penilaian saya.</span>
+        </label>` : ''}
+      </div>` : ''}
+
+      <div class="mt-6 divide-y divide-white/[.08]">
+        ${TAHAP.map(t => `
+          <p class="pb-2 pt-5 text-[12px] font-semibold text-white/50 first:pt-0">${aman(t.judul)}</p>
+          ${t.kunci.map(k => {
+            const i = PERTANYAAN.findIndex(p => p.k === k), p = PERTANYAAN[i];
+            const ada = terisi(k);
+            const tanda = ditandai.has(k);
+            return `<button type="button" data-ke="${i}" class="flex w-full items-start justify-between gap-4 rounded-lg px-2 py-3 text-left transition hover:bg-white/[0.04] ${tanda ? 'bg-amber-400/[.06]' : ''}">
+              <span class="max-w-[60%] text-[13px] leading-relaxed text-white/60">${aman(p.judul)}</span>
+              <span class="text-right text-[13px] ${!ada ? 'text-rose-300' : tanda ? 'font-semibold text-amber-200' : 'font-medium text-white'}">${ada ? aman(tampilJawaban(p, JAWAB[k])) : 'belum dijawab'}</span>
+            </button>`;
+          }).join('')}`).join('')}
       </div>
     </div>
 
-    ${kurang.length ? `<div class="rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-[13px] text-rose-200">
+    ${kurang.length ? `<div class="rounded-2xl border border-rose-400/30 bg-rose-500/10 px-5 py-4 text-[13px] text-rose-200" role="alert">
       Masih ada ${kurang.length} pertanyaan yang belum dijawab.</div>` : ''}
 
     <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
-      <button id="svKembaliIsi" class="${KELAS_TOMBOL}">Kembali mengisi</button>
-      <button id="svKirim" class="${KELAS_UTAMA}"${kurang.length ? ' disabled' : ''}>${TERKIRIM ? 'Perbarui jawaban' : 'Kirim penilaian'}</button>
+      <button type="button" id="svKembaliIsi" class="${KELAS_TOMBOL}">Kembali mengisi</button>
+      <button type="button" id="svKirim" class="${KELAS_UTAMA}"${bisaKirim ? '' : ' disabled'}>${TERKIRIM ? 'Perbarui jawaban' : 'Kirim penilaian'}</button>
     </div>
+    ${!bisaKirim && pastikan.length && !wajib.length && !kurang.length ? '<p class="-mt-2 pb-4 text-right text-[12px] text-amber-200/80">Centang kotak konfirmasi di atas untuk mengirim.</p>' : ''}
   </div>`;
 }
 
@@ -445,6 +587,11 @@ function pasangTinjau() {
   els('#svIsi [data-ke]').forEach(t => t.onclick = () => {
     IDX = Number(t.dataset.ke); TINJAU = false; GALAT = ''; render();
   });
+  els('#svIsi [data-tahap]').forEach(t => t.onclick = () => {
+    IDX = PERTANYAAN.findIndex(x => x.k === TAHAP[Number(t.dataset.tahap)].kunci[0]); TINJAU = false; render();
+  });
+  const yakin = el('#svYakin');
+  if (yakin) yakin.onchange = () => { YAKIN = yakin.checked; render(); el('#svYakin') && el('#svYakin').focus(); };
   el('#svKembaliIsi').onclick = () => {
     const kurang = belumTerisi();
     IDX = kurang.length ? PERTANYAAN.indexOf(kurang[0]) : 0;
@@ -452,12 +599,17 @@ function pasangTinjau() {
   };
   el('#svKirim').onclick = async () => {
     const t = el('#svKirim');
+    const cek = periksaJawaban(JAWAB);
     t.disabled = true; t.textContent = 'Mengirim…';
     try {
       const pertama = !TERKIRIM;
-      TERKIRIM = await kirimSurvei(JAWAB);
+      TERKIRIM = await kirimSurvei(JAWAB, {
+        ditandai: [...new Set(cek.map(c => c.k).filter(Boolean))],
+        dikonfirmasi: cek.length > 0,
+        durasiDetik: MULAI ? Math.round((Date.now() - MULAI) / 1000) : null
+      });
       TERKIRIM.dikirimAt = Date.now();
-      TINJAU = false; IDX = -1; GALAT = '';
+      TINJAU = false; IDX = -1; GALAT = ''; YAKIN = false;
       window.SURVEI.tandaiBelum(false);
       render();
       toast('Terima kasih, penilaian Anda tersimpan.');
@@ -489,20 +641,21 @@ function viewTerimaKasih() {
       Masukan Anda dipakai untuk memperbaiki pelayanan rapat koordinasi berikutnya.
     </p>
     <div class="mx-auto mt-7 max-w-[300px] rounded-3xl border border-white/12 bg-white/[0.04] px-6 py-5">
-      <p class="text-[11px] uppercase tracking-[0.16em] text-white/45">Indeks kepuasan</p>
-      <p class="mt-1 text-[38px] font-semibold tabular-nums leading-none">${ikm == null ? '—' : ikm}</p>
+      <p class="text-[12px] text-white/50">Indeks kepuasan</p>
+      <p class="mt-1 text-[38px] font-semibold tabular-nums leading-none" style="color:${WARNA_MUTU[HURUF_MUTU(ikm)] || '#fff'}">${ikm == null ? '-' : ikm}</p>
       <p class="mt-1.5 text-[12px] text-white/55">${aman(MUTU(ikm))}</p>
     </div>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
-      <button id="svUbah" class="${KELAS_TOMBOL}">Ubah jawaban</button>
-      ${typeof hasilSaya === 'function' && !hasilSaya('post')
-        ? `<button onclick="startQuiz('post')" class="${KELAS_UTAMA}">Lanjut ke post test →</button>` : ''}
+      <button type="button" id="svUbah" class="${KELAS_TOMBOL}">Ubah jawaban</button>
+      ${window.KUES && window.KUES.dibuka() ? `<button type="button" onclick="go('kuesioner')" class="${KELAS_TOMBOL}">Isi kuesioner</button>` : ''}
+      ${typeof hasilSaya === 'function' && !hasilSaya('post') && (typeof TES_SIAP === 'undefined' || TES_SIAP)
+        ? `<button type="button" onclick="startQuiz('post')" class="${KELAS_UTAMA}">Lanjut ke post test</button>` : ''}
     </div>
   </div>`;
 }
 
 function pasangTerimaKasih() {
-  el('#svUbah').onclick = () => { TINJAU = true; render(); };
+  el('#svUbah').onclick = () => { TINJAU = true; YAKIN = false; render(); };
 }
 
 
@@ -1599,6 +1752,11 @@ function bukaDetail(r) {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-5 w-5"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
+      ${r.tinjau ? `<p class="mt-4 rounded-2xl px-4 py-3 text-[12.5px] leading-[1.6] ${r.tinjau.dikonfirmasi ? 'bg-amber-400/10 text-amber-100' : 'bg-white/5 text-white/65'}">
+        ${r.tinjau.dikonfirmasi
+          ? `Pengisi mengonfirmasi ${(r.tinjau.ditandai || []).length} jawaban yang ditandai di halaman periksa (nilai rendah atau laporan).`
+          : 'Tidak ada jawaban yang ditandai di halaman periksa.'}
+        ${r.tinjau.durasiDetik ? ` Lama pengisian ${Math.floor(r.tinjau.durasiDetik / 60)} menit ${r.tinjau.durasiDetik % 60} detik.` : ''}</p>` : ''}
       <div class="mt-5 max-h-[70vh] overflow-y-auto pr-1">${isi}</div>
     </div>`;
   document.body.appendChild(m);
@@ -2003,7 +2161,7 @@ window.SURVEI = {
 
   async render() {
     if (!ME || pfidan()) return;
-    /* Misi 3 TW III: terbuka setelah pre test dan konfirmasi data. */
+    /* Misi 3 TW IV: terbuka setelah pre test dan konfirmasi data. */
     const kunci = window.TUTOR && window.TUTOR.kunciSurvei ? await window.TUTOR.kunciSurvei() : '';
     if (kunci) { const w = el('#view-survei'); if (w) w.innerHTML = window.TUTOR.layarSurveiTerkunci(kunci); return; }
     if (!DIMUAT) {
@@ -2053,7 +2211,7 @@ window.SURVEI = {
     return Object.keys(KOLEKSI).map(Number).sort((a, b) => b - a).flatMap(tw => REKAP_TW[tw] || []);
   },
 
-  /** Hapus penilaian TW III milik satu akun (reset uji coba di panel admin). */
+  /** Hapus penilaian triwulan aktif milik satu akun (reset uji coba di panel admin). */
   async hapusSaya(pid) { await hapusSurvei(pid, TW_ISI); },
 
   /** Keterangan galat bila rekapnya gagal terbaca; kosong berarti aman. */
@@ -2067,6 +2225,7 @@ window.SURVEI = {
 
   reset() {
     IDX = 0; JAWAB = {}; TERKIRIM = null; DIMUAT = false; DIPERIKSA = false; TINJAU = false; GALAT = '';
+    MULAI = 0; YAKIN = false;
   }
 };
 

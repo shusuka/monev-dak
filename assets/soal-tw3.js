@@ -167,11 +167,4 @@ window.SOAL_TW3 = [
     ref:"PMK 25 Tahun 2026, Pasal 76 ayat (8)." }
 ];
 
-/* Aturan penilaian — berlaku untuk triwulan yang sedang dibuka. */
-window.ATURAN = {
-  twAktif: 3,          // Triwulan III; input TW II sudah ditutup
-  twTutup: [2],        // triwulan yang nilainya masih tampil tetapi tidak bisa diisi lagi
-  jumlahSoal: 20,      // seluruh bank dikerjakan, urutannya diacak
-  nilaiPerSoal: 5,     // 20 x 5 = nilai maksimal 100
-  durasiMenit: 20      // batas waktu; sesi dikirim otomatis saat habis
-};
+/* Aturan penilaian sekarang di soal-tw4.js (triwulan aktif). */
