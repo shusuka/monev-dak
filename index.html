@@ -497,9 +497,6 @@
 
       <nav class="anim-fade hidden items-center md:flex md:space-x-10" style="animation-delay:.3s">
         <a href="#top"      class="text-[14px] font-medium text-white/95 transition hover:text-white">Beranda</a>
-        <a href="#alur"     class="text-[14px] font-medium text-white/95 transition hover:text-white">Alur Monev</a>
-        <a href="#triwulan" class="text-[14px] font-medium text-white/95 transition hover:text-white">Triwulan</a>
-        <a href="#panduan"  class="text-[14px] font-medium text-white/95 transition hover:text-white">Panduan</a>
         <button onclick="go('login')" class="rounded-full bg-white/15 px-5 py-2 text-[14px] font-medium text-white backdrop-blur-md transition hover:bg-white/25">Masuk</button>
       </nav>
 
@@ -518,9 +515,6 @@
     </div>
     <nav class="flex flex-col gap-2 px-6 pt-10">
       <a href="#top"      data-mclose class="border-b border-white/10 py-4 text-[22px] font-medium">Beranda</a>
-      <a href="#alur"     data-mclose class="border-b border-white/10 py-4 text-[22px] font-medium">Alur Monev</a>
-      <a href="#triwulan" data-mclose class="border-b border-white/10 py-4 text-[22px] font-medium">Triwulan</a>
-      <a href="#panduan"  data-mclose class="border-b border-white/10 py-4 text-[22px] font-medium">Panduan</a>
       <button onclick="closeMenu();go('login')" class="mt-8 rounded-full bg-white px-6 py-4 text-[15px] font-medium text-black">Masuk sebagai Pemda</button>
     </nav>
   </div>
@@ -558,83 +552,11 @@
       </div>
     </div>
 
-    <a href="#alur" class="anim-fade absolute bottom-8 left-1/2 -translate-x-1/2 text-white/60 transition hover:text-white" style="animation-delay:2.6s" aria-label="Gulir ke bawah">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="h-6 w-6"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
-    </a>
-  </section>
-
-  <div class="relative z-[5] bg-black/80 backdrop-blur-2xl">
-
-    <section id="alur" class="mx-auto max-w-7xl px-6 py-24 md:px-16 md:py-28">
-      <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Alur</p>
-      <h2 class="mt-3 max-w-2xl text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[42px]">Empat langkah, satu siklus evaluasi</h2>
-      <p class="mt-4 max-w-[540px] text-[15px] leading-[1.7] text-white/70">Setiap pemerintah daerah mengikuti alur yang sama, sehingga capaian pemahaman dapat diukur sebelum dan sesudah pendampingan.</p>
-
-      <div class="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="glass glass-hover rounded-3xl p-7">
-          <span class="text-[13px] font-semibold tabular-nums text-white/40">01</span>
-          <h3 class="mt-4 text-[18px] font-semibold">Identitas Pemda</h3>
-          <p class="mt-2 text-[14px] leading-[1.65] text-white/65">Isi nama, provinsi, dan kabupaten/kota. Kolom provinsi dan kabupaten dibantu saran otomatis saat diketik.</p>
-        </div>
-        <div class="glass glass-hover rounded-3xl p-7">
-          <span class="text-[13px] font-semibold tabular-nums text-white/40">02</span>
-          <h3 class="mt-4 text-[18px] font-semibold">Pre Test</h3>
-          <p class="mt-2 text-[14px] leading-[1.65] text-white/65">20 soal acak dari bank 25 soal. Urutan soal dan urutan pilihan jawaban berbeda untuk setiap peserta.</p>
-        </div>
-        <div class="glass glass-hover rounded-3xl p-7">
-          <span class="text-[13px] font-semibold tabular-nums text-white/40">03</span>
-          <h3 class="mt-4 text-[18px] font-semibold">Post Test</h3>
-          <p class="mt-2 text-[14px] leading-[1.65] text-white/65">Dikerjakan setelah pendampingan teknis, dengan pengacakan yang sama sehingga tidak dapat dihafal urutannya.</p>
-        </div>
-        <div class="glass glass-hover rounded-3xl p-7">
-          <span class="text-[13px] font-semibold tabular-nums text-white/40">04</span>
-          <h3 class="mt-4 text-[18px] font-semibold">Nilai &amp; Peringkat</h3>
-          <p class="mt-2 text-[14px] leading-[1.65] text-white/65">Nilai akhir, pembahasan berikut dasar hukum, peringkat nasional, dan grafik perbandingan pre–post.</p>
-        </div>
-      </div>
-    </section>
-
-    <section id="triwulan" class="border-t border-white/10">
-      <div class="mx-auto max-w-7xl px-6 py-24 md:px-16 md:py-28">
-        <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Periode</p>
-        <h2 class="mt-3 text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[42px]">Triwulan I – IV</h2>
-        <p class="mt-4 max-w-[540px] text-[15px] leading-[1.7] text-white/70">Untuk saat ini <strong class="font-semibold text-white">Triwulan IV</strong> yang dinilai. Pengisian Triwulan II dan III sudah ditutup; nilainya tetap tersimpan.</p>
-        <div id="twGrid" class="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"></div>
-      </div>
-    </section>
-
-    <section id="panduan" class="border-t border-white/10">
-      <div class="mx-auto grid max-w-7xl gap-14 px-6 py-24 md:grid-cols-2 md:px-16 md:py-28">
-        <div>
-          <p class="text-[12px] font-semibold uppercase tracking-[0.2em] text-white/50">Panduan</p>
-          <h2 class="mt-3 text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[42px]">Sebelum Anda mulai</h2>
-          <ul class="mt-8 space-y-5 text-[15px] leading-[1.7] text-white/70">
-            <li class="flex gap-3"><span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/60"></span><span>Setiap peserta mengerjakan <strong class="font-semibold text-white">satu pre test</strong> dan <strong class="font-semibold text-white">satu post test</strong>. Sesi yang sudah dikirim tidak dapat diulang.</span></li>
-            <li class="flex gap-3"><span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/60"></span><span><strong class="font-semibold text-white">20 soal</strong> diambil acak dari 25 soal. Urutan soal dan urutan opsi A–D diacak ulang setiap kali masuk.</span></li>
-            <li class="flex gap-3"><span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/60"></span><span>Setiap soal bernilai <strong class="font-semibold text-white">5 poin</strong>, sehingga nilai maksimal <strong class="font-semibold text-white">100</strong>. Batas waktu 20 menit; sesi dikirim otomatis saat waktu habis.</span></li>
-            <li class="flex gap-3"><span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/60"></span><span>Peringkat disusun dari <strong class="font-semibold text-white">jumlah jawaban benar</strong>; bila sama, <strong class="font-semibold text-white">waktu penyelesaian tercepat</strong> yang lebih unggul.</span></li>
-            <li class="flex gap-3"><span class="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-white/60"></span><span>Setelah selesai, setiap soal disertai kunci jawaban dan <strong class="font-semibold text-white">dasar hukum</strong> pada SE dan lampirannya.</span></li>
-          </ul>
-        </div>
-        <div class="glass rounded-3xl p-8 md:p-10">
-          <h3 class="text-[13px] font-semibold uppercase tracking-[0.18em] text-white/50">Dasar hukum bank soal</h3>
-          <p class="mt-5 text-[19px] font-medium leading-[1.5]">Surat Edaran Menteri Pekerjaan Umum Nomor 5/SE/Mn/2026</p>
-          <p class="mt-3 text-[14px] leading-[1.7] text-white/65">Pemantauan, evaluasi, dan pelaksanaan DAK Fisik Infrastruktur Pekerjaan Umum Bidang Jalan, beserta Lampiran I dan Lampiran II.</p>
-          <div class="mt-8 grid grid-cols-4 gap-4 border-t border-white/10 pt-8">
-            <div><p class="text-[26px] font-semibold tabular-nums">25</p><p class="mt-1 text-[12px] text-white/55">Bank soal</p></div>
-            <div><p class="text-[26px] font-semibold tabular-nums">20</p><p class="mt-1 text-[12px] text-white/55">Dikerjakan</p></div>
-            <div><p class="text-[26px] font-semibold tabular-nums">100</p><p class="mt-1 text-[12px] text-white/55">Nilai maks</p></div>
-            <div><p class="text-[26px] font-semibold tabular-nums">20′</p><p class="mt-1 text-[12px] text-white/55">Durasi</p></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <footer class="border-t border-white/10">
-      <div class="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-10 text-[13px] text-white/50 md:flex-row md:items-center md:justify-between md:px-16">
-        <p>MonevDAK · Pusat Fasilitasi Infrastruktur Daerah, Kementerian PU</p>
+    <footer class="absolute inset-x-0 bottom-0 z-10">
+      <div class="mx-auto flex max-w-7xl items-center justify-center gap-4 px-6 py-5 text-[13px] text-white/60 md:justify-between md:px-16 md:py-6">
+        <p class="hidden md:block">MonevDAK · Pusat Fasilitasi Infrastruktur Daerah, Kementerian PU</p>
         <div class="flex flex-wrap items-center gap-4">
-          <p id="footMode">Memeriksa koneksi basis data…</p>
+          <p id="footMode" class="hidden md:block">Memeriksa koneksi basis data…</p>
           <button onclick="go('adminlogin')" class="admin-pil inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12px] font-semibold transition hover:-translate-y-px">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="admin-ikon h-4 w-4"><path d="M12 3l8 4v5c0 4.4-3.4 8.3-8 9-4.6-.7-8-4.6-8-9V7l8-4z"/></svg>
             <span class="admin-warna">Masuk Admin</span>
@@ -642,7 +564,8 @@
         </div>
       </div>
     </footer>
-  </div>
+  </section>
+
 </main>
 
 
@@ -1885,6 +1808,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 function closeMenu() { $('#mobileMenu').classList.add('hidden'); }
 
 function renderTwGrid() {
+  if (!$('#twGrid')) return;
   $('#twGrid').innerHTML = [1, 2, 3, 4].map(tw => {
     const m = TW_META[tw], aktif = tw === TW_AKTIF;
     return `<div class="glass glass-hover rounded-3xl p-7 ${aktif ? 'ring-1 ring-white/40' : ''}">
