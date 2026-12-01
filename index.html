@@ -1770,8 +1770,16 @@ function splitWords(el, start, step) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   const v = $('#bgVideo');
-  v.addEventListener('loadeddata', () => v.classList.remove('opacity-0'));
+  /* Video dari cache bisa sudah siap sebelum DOMContentLoaded, sehingga
+     'loadeddata' terlewat dan latar tetap gelap. Cek readyState sekarang,
+     dengarkan beberapa event, dan paksa play() bila autoplay tertahan. */
+  const tampilVideo = () => v.classList.remove('opacity-0');
+  ['loadeddata', 'canplay', 'playing'].forEach(e => v.addEventListener(e, tampilVideo));
   v.addEventListener('error', () => v.classList.add('opacity-0'), true);
+  if (v.readyState >= 2) tampilVideo();
+  const putar = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+  if (v.paused) putar();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && v.paused) putar(); });
 
   const T_PIN = 0.55, STEP_H = 0.075, STEP_S = 0.035;
   const endHead = splitWords($('#heroTitle'), T_PIN, STEP_H);
