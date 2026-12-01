@@ -1,9 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════════════
    KUESIONER PEMDA — TRIWULAN IV
 
-   Wadah kuesioner di luar survei kepuasan. Pertanyaannya belum ada: isi
-   daftar PERTANYAAN di bawah, dan menu, kartu dashboard, serta tab admin
-   langsung muncul. Selama daftarnya kosong, pemda tidak melihat apa pun.
+   Wadah kuesioner di luar survei kepuasan. Isinya disalin dari survei
+   kepuasan TW III. Bila daftar PERTANYAAN dikosongkan, menu, kartu
+   dashboard, dan tab admin hilang sendiri.
 
    Tipe pertanyaan:
      { k:'kunci', tipe:'skala', judul:'...', kiri:'Sangat tidak setuju', kanan:'Sangat setuju', maks:4 }
@@ -22,7 +22,47 @@
 
 const JUDUL = 'Kuesioner Triwulan IV';
 const PENGANTAR = 'Kuesioner ini melengkapi survei kepuasan. Jawaban Anda hanya dibaca tim PFID.';
+/* Disalin dari pertanyaan survei kepuasan TW III (assets/survei.js), atas
+   permintaan PFID. Skor bintang 1–5 di survei menjadi skala 1–5 di sini. */
 const PERTANYAAN = [
+  { k: 'hp', tipe: 'teks', judul: 'Nomor handphone yang bisa dihubungi' },
+
+  { k: 'prosedur', tipe: 'skala', bagian: 'Penilaian pelayanan', kiri: 'Sangat Sulit', kanan: 'Sangat Mudah',
+    judul: 'Bagaimana pemahaman Saudara tentang kemudahan prosedur pelayanan pada kegiatan ini?' },
+  { k: 'persyaratan', tipe: 'skala', kiri: 'Tidak Sesuai', kanan: 'Sangat Sesuai',
+    judul: 'Bagaimana pendapat Saudara tentang kesesuaian persyaratan pelayanan dengan jenis pelayanannya?' },
+  { k: 'kecepatan', tipe: 'skala', kiri: 'Lama', kanan: 'Sangat Cepat',
+    judul: 'Bagaimana pendapat Saudara tentang kecepatan pelayanan pada kegiatan ini?' },
+  { k: 'kompetensi', tipe: 'skala', kiri: 'Tidak Kompeten', kanan: 'Sangat Kompeten',
+    judul: 'Bagaimana pendapat Saudara tentang kompetensi petugas dalam memberikan pelayanan?' },
+  { k: 'perilaku', tipe: 'skala', kiri: 'Tidak Ramah & Sopan', kanan: 'Sangat Ramah & Sopan',
+    judul: 'Bagaimana pendapat Saudara tentang perilaku petugas terkait kesopanan dan keramahan?' },
+  { k: 'pengaduan', tipe: 'skala', kiri: 'Tidak Baik', kanan: 'Sangat Baik',
+    judul: 'Bagaimana pendapat Saudara tentang penanganan pengaduan pengguna layanan?' },
+  { k: 'informasi', tipe: 'skala', kiri: 'Tidak Informatif', kanan: 'Sangat Informatif',
+    judul: 'Bagaimana pendapat Saudara tentang informasi yang didapatkan pada kegiatan ini?' },
+
+  { k: 'biaya', tipe: 'pilih', bagian: 'Integritas', opsi: ['Tidak Ada Penarikan', 'Ada Penarikan'],
+    judul: 'Apakah ada penarikan biaya/tarif dalam pelayanan pada kegiatan ini?' },
+  { k: 'imbalan', tipe: 'pilih', opsi: ['Tidak', 'Ya'],
+    judul: 'Apakah ada pejabat/pegawai PFID yang meminta imbalan atau menjanjikan sesuatu dalam pelaksanaan kegiatan ini?' },
+
+  { k: 'kurang', tipe: 'teks', bagian: 'Masukan', judul: 'Hal apa yang Anda rasa kurang berkenan pada pelayanan kami?' },
+  { k: 'berkesan', tipe: 'teks', judul: 'Hal apa yang menurut Anda paling berkesan pada pelayanan kami?' },
+  { k: 'harapan', tipe: 'paragraf', judul: 'Apa harapan Anda untuk Rapat Koordinasi TW berikutnya?' },
+
+  { k: 'deskWilayah', tipe: 'pilih', bagian: 'Penilaian terhadap pelayanan petugas',
+    opsi: ['Sinta / Yusrel', 'Akram / Yusuf', 'Frandi / Dyah', 'Yolanda / Robby'],
+    judul: 'Petugas Desk Koordinator Wilayah yang melayani daerah Anda' },
+  { k: 'skorWilayah', tipe: 'skala', maks: 5, kiri: 'Sangat Kurang', kanan: 'Sangat Baik',
+    judul: 'Skor pelayanan petugas Desk Koordinator Wilayah' },
+  { k: 'alasanWilayah', tipe: 'teks', judul: 'Berikan alasan atas skor tersebut' },
+
+  { k: 'deskVerifikator', tipe: 'pilih', opsi: ['Desi Meriana'],
+    judul: 'Petugas Desk Verifikator yang melayani daerah Anda' },
+  { k: 'skorVerifikator', tipe: 'skala', maks: 5, kiri: 'Sangat Kurang', kanan: 'Sangat Baik',
+    judul: 'Skor pelayanan petugas Desk Verifikator' },
+  { k: 'alasanVerifikator', tipe: 'teks', judul: 'Berikan alasan atas skor tersebut' }
 ];
 
 const KOLEKSI = 'kuesionerTw4';
