@@ -1020,7 +1020,12 @@
 
     <div id="dashPfid" class="mt-7 hidden rounded-3xl border border-sky-400/35 bg-sky-500/[.12] px-5 py-4 md:px-6">
       <p class="text-[13px] font-semibold text-sky-100">Akun petugas PFID</p>
-      <p class="mt-1 text-[13px] leading-relaxed text-sky-100/75">
+      <p id="dashPfidTw4" class="mt-1 text-[13px] leading-relaxed text-sky-100/75">
+        Pre test dan post test tidak wajib untuk akun ini. Tugas Anda di TW IV ada di menu
+        <button onclick="go('konfirmasi')" class="font-semibold underline decoration-sky-200/40 underline-offset-4 hover:text-white">Konfirmasi Data</button>,
+        sebagai verifikator V1 untuk daerah yang ditugaskan admin.
+      </p>
+      <p id="dashPfidLama" class="mt-1 text-[13px] leading-relaxed text-sky-100/75">
         Pre test dan post test tidak wajib untuk akun ini. Tugas Anda ada di menu
         <button onclick="go('berita')" class="font-semibold underline decoration-sky-200/40 underline-offset-4 hover:text-white">Berita Acara eMonitoring</button>,
         dan berita acara yang sudah pernah dibaca AI tersimpan di
@@ -1655,6 +1660,11 @@ const ADMIN_VIEWS = ['admin'];
 
 /** Akun PFID — user id-nya memuat kata "jalan". Lihat assets/berita-acara.js. */
 const pfid = () => !!(window.BA && window.BA.akunPfid(ME));
+/* TW IV: akun PFID bertugas sebagai verifikator V1 di Konfirmasi Data, jadi
+   menu Peringkat, Perbandingan, Berita Acara eMonitoring, dan Arsip Berita
+   Acara disembunyikan. Ubah ke true bila menu itu dibutuhkan lagi. */
+const MENU_PFID_LAMA = false;
+const pfidLama = () => pfid() && MENU_PFID_LAMA;
 
 /* Deretan menu atas: panah kiri/kanan untuk menggesernya bila tidak muat. */
 function geserNav(arah) {
@@ -1800,7 +1810,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         ME = profil;
         try { await muatHasilSaya(); } catch (e) { toast('Nilai tersimpan belum dapat dibaca dari basis data.'); }
         syncChip();
-        go(pfid() ? 'berita' : 'dashboard');
+        go(pfidLama() ? 'berita' : 'dashboard');
       }
     } catch (e) { console.warn('[MonevDAK] gagal memulihkan sesi:', e); }
   }
@@ -2215,7 +2225,7 @@ async function mulaiSesiPeserta(profil, sapaan) {
   syncChip();
   if (sapaan) toast(sapaan + ', ' + String(profil.nama).split(' ')[0] + '.');
   /* Petugas PFID tidak mengerjakan pre/post test, jadi langsung ke pekerjaannya. */
-  go(pfid() ? 'berita' : 'dashboard');
+  go(pfidLama() ? 'berita' : 'dashboard');
 }
 
 async function doDaftar(e) {
@@ -2394,6 +2404,8 @@ function syncChip() {
   /* Menu yang hanya untuk petugas PFID; pemda cukup dashboard dan konfirmasi. */
   $$('[data-nav="rank"],[data-nav="compare"]').forEach(b => b.classList.toggle('hidden', !pfid()));
   if (!pfid()) $$('[data-nav="arsip"]').forEach(b => b.classList.add('hidden'));
+  if (pfid() && !MENU_PFID_LAMA)
+    $$('[data-nav="rank"],[data-nav="compare"],[data-nav="berita"],[data-nav="arsip"]').forEach(b => b.classList.add('hidden'));
 }
 
 
@@ -2410,6 +2422,8 @@ async function renderDashboard() {
   /* Petugas PFID hadir sebagai penyusun berita acara, bukan peserta yang dinilai. */
   const bannerPfid = $('#dashPfid');
   bannerPfid.classList.toggle('hidden', !pfid());
+  $('#dashPfidTw4').classList.toggle('hidden', MENU_PFID_LAMA);
+  $('#dashPfidLama').classList.toggle('hidden', !MENU_PFID_LAMA);
 
   const rp = hasilSaya('pre'), rq = hasilSaya('post');
   /* Post test pemda menunggu survei kepuasan (misi ke-3) terisi. */
@@ -3458,6 +3472,10 @@ function dataTampilAdmin() {
 }
 
 function renderAdmin() {
+  /* Tab Kuesioner baru muncul setelah PERTANYAAN di assets/kuesioner.js diisi. */
+  const kuesAda = !!(window.KUES && window.KUES.dibuka());
+  $$('[data-atab="kues"]').forEach(b => b.classList.toggle('hidden', !kuesAda));
+  if (!kuesAda && $('[data-atab="kues"].on')) setTabAdmin('test');
   const petugas = ADATA.gabung.filter(g => g.pfid).length;
   const semua = ADATA.gabung.filter(g => !g.pfid);
   const sudahPre  = semua.filter(g => g.pre).length;
