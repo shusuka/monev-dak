@@ -208,6 +208,19 @@ async function ambilTw2(kunci) {
 /* ═══════════════════════════════════════════════════════════════
    4. SALINAN KERJA
    ═══════════════════════════════════════════════════════════════ */
+/** Isi kotak informasi umum yang masih kosong dari keterangan kertas kerja
+    rakor (assets/urai-kertas-kerja.js). Isian yang sudah ada tidak ditimpa.
+    Mengembalikan banyaknya kotak yang terisi. */
+function isiDariKertasKerja(o, r) {
+  if (!window.uraiKertasKerja || !r || !r.kk || !r.kk.ket) return 0;
+  const hasil = window.uraiKertasKerja(r.kk.ket);
+  let n = 0;
+  Object.entries(hasil).forEach(([k, v]) => {
+    if (v && !String(o[k] || '').trim()) { o[k] = v; n++; }
+  });
+  return n;
+}
+
 function drafBaru(kunci, tw2) {
   const h = hitung(kunci);
   const banyak = h.ruas.length > 1;
@@ -217,6 +230,8 @@ function drafBaru(kunci, tw2) {
   const balai = (h.c.verif || {}).balai;
 
   const umum = h.ruas.map(({ r }) => {
+    /* TW II lebih dulu (sudah diperiksa saat rakor sebelumnya), sisanya
+       dari keterangan kertas kerja. */
     const lama = cocokRuas(r, umum2, h.ruas.length === 1) || {};
     const o = { id: r.id, nama: r.nama };
     UMUM.forEach(({ k }) => {
@@ -225,9 +240,12 @@ function drafBaru(kunci, tw2) {
       o[k + 'S'] = lama[k + 'Realisasi'] || '';
       o[k + 'K'] = lama[k + 'Keterangan'] || '';
     });
+    isiDariKertasKerja(o, r);
     return o;
   });
-  if (tw2) SUMBER[kunci] = 'Informasi umum diisi awal dari berita acara TW II' + (tw2.tanggalTeks ? ' (' + tw2.tanggalTeks + ')' : '') + '. Periksa dan sesuaikan dengan kondisi TW IV.';
+  SUMBER[kunci] = (tw2 ? 'Informasi umum diisi awal dari berita acara TW II' + (tw2.tanggalTeks ? ' (' + tw2.tanggalTeks + ')' : '')
+    + ', kotak yang masih kosong dari kertas kerja rakor.' : 'Informasi umum diisi awal dari keterangan kertas kerja rakor.')
+    + ' Isian otomatis berupa tebakan dari tulisan bebas: periksa, lengkapi Realisasi, dan sesuaikan dengan kondisi TW IV.';
 
   const masalah = h.ruas
     .filter(x => (x.j && x.j.kendala) || (x.p && x.p.tl))
@@ -274,7 +292,6 @@ async function siapkanDraf(kunci) {
   let tw2 = null;
   try { tw2 = await ambilTw2(kunci); }
   catch (e) { console.warn('[MonevDAK] berita acara TW II tak terbaca:', e); }
-  if (!tw2) SUMBER[kunci] = 'Berita acara TW II daerah ini tidak ditemukan, jadi informasi umum diisi dari nol.';
   DRAF[kunci] = drafBaru(kunci, tw2);
   return DRAF[kunci];
 }
@@ -592,7 +609,10 @@ function renderEditor() {
         <div>
           <p class="text-[13.5px] font-semibold">${aman(u.nama)}</p>
           ${ket.trim() ? `<div class="mt-2 rounded-2xl border border-sky-300/20 bg-sky-400/[.06] px-4 py-3">
-            <p class="text-[11.5px] font-semibold text-sky-200">Rujukan dari kertas kerja rakor</p>
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <p class="text-[11.5px] font-semibold text-sky-200">Rujukan dari kertas kerja rakor</p>
+              ${terkunci ? '' : `<button type="button" onclick="BA4.isiKertasKerja(${i})" class="min-h-[36px] rounded-full border border-sky-300/40 px-3.5 text-[12px] font-medium text-sky-100 transition hover:bg-sky-400/10">Isi kotak kosong dari rujukan</button>`}
+            </div>
             <p class="mt-1 whitespace-pre-line text-[12.5px] leading-[1.6] text-white/75">${aman(ket.trim())}</p>
           </div>` : ''}
           <div class="mt-2 space-y-2">${UMUM.map(({ k, label }) => `
@@ -807,6 +827,18 @@ window.BA4 = {
     renderEditor();
     const t = document.querySelector(`[data-p="masalah.${i}.alasan"]`);
     if (t) t.focus();
+  },
+
+  /** Tombol per ruas: isi kotak kosong informasi umum dari kertas kerja. */
+  isiKertasKerja(i) {
+    const w = DRAF[EDITOR];
+    const u = w && w.umum[i];
+    if (!u) return;
+    const r = ctx(EDITOR).d.ruas.find(x => x.id === u.id);
+    const n = isiDariKertasKerja(u, r);
+    renderEditor();
+    toast(n ? n + ' kotak terisi dari kertas kerja. Periksa isinya sebelum diterbitkan.'
+      : 'Tidak ada kotak kosong yang bisa diisi dari rujukan ini.');
   },
 
   tambahBaris(jenis) {
