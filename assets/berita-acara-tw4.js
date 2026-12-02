@@ -424,17 +424,28 @@ async function pratinjau(kunci) {
 /* ═══════════════════════════════════════════════════════════════
    6. TAMPILAN
    ═══════════════════════════════════════════════════════════════ */
-const RGB = { terbit: '52 211 153', draf: '251 191 36', belum: '148 163 184' };
+const RGB = { terbit: '52 211 153', draf: '251 191 36', siap: '56 189 248', belum: '148 163 184' };
 const chipStatus = (st, teks) => `<span class="konf-chip konf-chip--kecil" style="--st:${RGB[st]}"><span class="konf-chip__titik"></span>${teks}</span>`;
 
 const KELAS_TOMBOL = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-white/25 px-5 text-[13px] font-medium text-white/90 transition hover:bg-white/10 disabled:opacity-40';
 const KELAS_UTAMA  = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[13px] font-semibold text-black transition disabled:opacity-40';
 
+/** Status berita acara satu daerah untuk daftar V1/admin:
+    terbit · draf · siap (semua ruas terverifikasi, belum disusun) · ''. */
+function statusBa(kunci) {
+  const dok = CACHE[kunci];
+  if (dok) return dok.status === 'terbit' ? 'terbit' : 'draf';
+  const c = ctx(kunci);
+  const ruas = (c.d && c.d.ruas) || [];
+  return ruas.length && ruas.every(r => c.status(r.id) === 'verif') ? 'siap' : '';
+}
+
 /** Chip kecil pada daftar daerah V1/admin. */
 function chip(kunci) {
-  const dok = CACHE[kunci];
-  if (!dok) return '';
-  return dok.status === 'terbit' ? chipStatus('terbit', 'BA terbit') : chipStatus('draf', 'BA draf');
+  const st = statusBa(kunci);
+  return st === 'terbit' ? chipStatus('terbit', 'BA terbit')
+    : st === 'draf' ? chipStatus('draf', 'BA draf')
+    : st === 'siap' ? chipStatus('siap', 'BA siap disusun') : '';
 }
 
 /** Panel di halaman tinjau satu daerah (V1 dan admin). */
@@ -735,7 +746,7 @@ async function tarik() {
 }
 
 window.BA4 = {
-  muat, chip, panelPusat, panelPemda, unduh, pratinjau, tarik,
+  muat, statusBa, chip, panelPusat, panelPemda, unduh, pratinjau, tarik,
   simpan,
 
   /** Buka editor satu daerah di wadah halaman konfirmasi. */
