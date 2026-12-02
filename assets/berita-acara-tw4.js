@@ -585,17 +585,24 @@ function renderEditor() {
     </section>
 
     <section class="glass mt-5 rounded-3xl p-5 md:p-6">
-      ${judulBagian('Informasi umum kegiatan', 'Isian kosong tercetak sebagai strip (-). Baris baru dipisahkan dengan Enter.')}
-      <div class="mt-4 space-y-6">${x.umum.map((u, i) => `
+      ${judulBagian('Informasi umum kegiatan', 'Eksisting: kondisi jalan sebelum ditangani. Rencana: sesuai RK/kontrak. Realisasi: hasil di lapangan. Keterangan: alasan bila realisasi berbeda dari rencana, atau "Sesuai". Isian kosong tercetak sebagai strip (-); baris baru dengan Enter.')}
+      <div class="mt-4 space-y-6">${x.umum.map((u, i) => {
+        const ket = ((c.d.ruas.find(r => r.id === u.id) || {}).kk || {}).ket || '';
+        return `
         <div>
           <p class="text-[13.5px] font-semibold">${aman(u.nama)}</p>
+          ${ket.trim() ? `<div class="mt-2 rounded-2xl border border-sky-300/20 bg-sky-400/[.06] px-4 py-3">
+            <p class="text-[11.5px] font-semibold text-sky-200">Rujukan dari kertas kerja rakor</p>
+            <p class="mt-1 whitespace-pre-line text-[12.5px] leading-[1.6] text-white/75">${aman(ket.trim())}</p>
+          </div>` : ''}
           <div class="mt-2 space-y-2">${UMUM.map(({ k, label }) => `
             <fieldset class="grid gap-2 rounded-2xl bg-white/[.035] p-3 md:grid-cols-[180px,1fr,1fr,1fr,1fr]">
               <legend class="sr-only">${label}</legend>
               <p class="self-center text-[12.5px] text-white/75" aria-hidden="true">${label}</p>
               ${KOLOM_UMUM.map(([s, nm]) => `<div>${area(`umum.${i}.${k}${s}`, u[k + s], label + ' ' + nm + ' ' + u.nama, terkunci, nm)}</div>`).join('')}
             </fieldset>`).join('')}</div>
-        </div>`).join('')}</div>
+        </div>`;
+      }).join('')}</div>
     </section>
 
     ${x.jenis === '100' ? `
