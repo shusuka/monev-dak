@@ -6,8 +6,8 @@
      angka eMon (assets/data-tw4.js) → diperiksa pemda (konfirmasiTw4)
      → diverifikasi V1 (verifikasiTw4) → disusun dan diterbitkan V1 di sini.
 
-   Formatnya dua, dipilih sendiri dari progres fisik akhir seluruh ruas:
-     semua ruas 100%  → assets/ba-tw4-100.docx      (tabel Kesimpulan)
+   Formatnya dua, dipilih sendiri dari progres akhir seluruh ruas:
+     fisik dan keuangan semua ruas 100%  → assets/ba-tw4-100.docx      (tabel Kesimpulan)
      ada yang belum   → assets/ba-tw4-masalah.docx  (tabel Permasalahan)
    Kedua template dibangkitkan scripts/build-ba-tw4-template.py dari contoh
    notulensi pusat; isinya penanda docxtemplater.
@@ -130,7 +130,8 @@ function hitung(kunci) {
       verif: c.status(r.id) === 'verif'
     };
   });
-  const belum100 = ruas.filter(x => x.fisik < 100);
+  /* Format 100% hanya bila fisik DAN keuangan seluruh ruas sudah 100%. */
+  const belum100 = ruas.filter(x => x.fisik < 100 || x.keu < 100);
   return {
     c, ruas, belum100,
     jenis: ruas.length && !belum100.length ? '100' : 'masalah',
@@ -538,8 +539,8 @@ function panelPusat(kunci) {
             : status === 'draf' ? chipStatus('draf', 'Draf tersimpan') : chipStatus('belum', 'Belum disusun')}
         </div>
         <p class="mt-1.5 text-[13px] leading-[1.6] text-white/65">${NAMA_FORMAT[jenis]}: ${jenis === '100'
-          ? 'seluruh ruas sudah berprogres fisik 100%.'
-          : aman(h.belum100.length + ' dari ' + total) + ' ruas belum mencapai fisik 100%.'}
+          ? 'progres fisik dan keuangan seluruh ruas sudah 100%.'
+          : aman(h.belum100.length + ' dari ' + total) + ' ruas belum mencapai fisik dan keuangan 100%.'}
           ${status === 'terbit' ? ' Pemda sudah dapat mengunduhnya.' : semuaVerif
             ? ' Semua ruas sudah terverifikasi, berita acara siap disusun.'
             : ` Terbit setelah semua ruas terverifikasi (${h.terverifikasi}/${total}).`}</p>
@@ -624,10 +625,10 @@ function renderEditor() {
     <div class="mt-3 flex flex-wrap items-center gap-2">
       ${terkunci ? chipStatus('terbit', 'Terbit ' + aman(tanggalPendek(w.terbitAt))) : chipStatus('draf', CACHE[kunci] ? 'Draf tersimpan' : 'Draf baru')}
       <span class="text-[13px] text-white/70">${NAMA_FORMAT[x.jenis]} · ${x.jenis === '100'
-        ? 'seluruh ruas fisik 100%'
+        ? 'fisik dan keuangan seluruh ruas 100%'
         : h.belum100.length > 3
-          ? aman(h.belum100.length + ' dari ' + h.ruas.length) + ' ruas belum fisik 100%'
-          : aman(h.belum100.map(a => a.r.nama + ' ' + angka(a.fisik) + '%').join(', ')) + ' belum 100%'}</span>
+          ? aman(h.belum100.length + ' dari ' + h.ruas.length) + ' ruas belum fisik dan keuangan 100%'
+          : aman(h.belum100.map(a => a.r.nama + ' (fisik ' + angka(a.fisik) + '%, keuangan ' + angka(a.keu) + '%)').join(', ')) + ' belum 100%'}</span>
     </div>
     ${terkunci ? `<p class="mt-4 max-w-[720px] rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-[13px] leading-[1.6] text-emerald-100">
       Berita acara ini sudah terbit dan terlihat oleh pemda. Untuk mengubah isinya, tarik kembali ke draf, perbaiki, lalu terbitkan lagi.</p>` : ''}
