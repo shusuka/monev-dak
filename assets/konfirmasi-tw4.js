@@ -1279,7 +1279,10 @@ function panelBalai(kunci) {
         <h2 id="konfBalaiJudul" class="text-[15px] font-semibold">Pejabat balai yang memverifikasi</h2>
         <p class="mt-1 text-[12.5px] leading-[1.6] text-white/55">Wajib diisi sebelum ruas pertama diverifikasi. Tercatat pada tiap ruas yang Anda verifikasi dan pada kertas kerja unduhan.</p>
       </div>
-      ${siap && b.tersimpan ? `<span class="rounded-full bg-emerald-400/10 px-3 py-1 text-[11.5px] font-medium text-emerald-200 ring-1 ring-emerald-400/30">Tersimpan</span>` : ''}
+      ${siap && b.tersimpan ? `<span class="rounded-full bg-emerald-400/10 px-3 py-1 text-[11.5px] font-medium text-emerald-200 ring-1 ring-emerald-400/30">Tersimpan</span>`
+        /* Isian bisa terisi dari daerah lain yang terakhir dibuka di perangkat
+           ini; tanpa ditekan Simpan, daerah ini belum punya data balai. */
+        : `<span class="rounded-full bg-amber-400/10 px-3 py-1 text-[11.5px] font-medium text-amber-200 ring-1 ring-amber-300/40">Belum disimpan untuk daerah ini</span>`}
     </div>
     <div class="mt-4 grid gap-3 md:grid-cols-[1.4fr,1fr,1fr]">
       ${isian('nama', 'Nama pejabat', 'Nama tanpa gelar', 'autocomplete="name"')}
