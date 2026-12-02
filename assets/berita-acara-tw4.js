@@ -278,10 +278,37 @@ function isiDariKertasKerja(o, r) {
   return n;
 }
 
+/* ── baris "Dihadiri balai" ─────────────────────────────────────────
+   Diambil dari identitas pejabat balai yang disimpan V1 di halaman tinjau
+   daerah (verifikasiTw4/{kunci}.balai), atau dari ruas terakhir yang
+   diverifikasi. Identitas itu sering baru diisi sesudah draf dibuat, jadi
+   barisnya diselaraskan setiap kali editor digambar dan disimpan. */
+function balaiDaerah(kunci) {
+  const v = ctx(kunci).verif || {};
+  if (v.balai && v.balai.nama) return v.balai;
+  const dariRuas = Object.values(v.ruas || {}).filter(p => p && p.balai && p.balai.nama)
+    .sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  return dariRuas ? dariRuas.balai : null;
+}
+function barisBalai(kunci) {
+  const b = balaiDaerah(kunci);
+  if (!b) return '';
+  return ('Dihadiri balai: ' + String(b.nama).trim() + (b.gelar && String(b.gelar).trim() ? ', ' + String(b.gelar).trim() : '')).replace(/\.*$/, '.');
+}
+/** Butir pertama catatan yang masih berupa "Dihadiri balai ..." diganti
+    identitas terbaru; butir yang sudah diubah menjadi kalimat lain dibiarkan. */
+function selaraskanBalai(kunci, w) {
+  if (!w || w.status === 'terbit') return;
+  const baris = barisBalai(kunci);
+  if (!baris) return;
+  if (!Array.isArray(w.catatan) || !w.catatan.length) { w.catatan = [baris]; return; }
+  const i = w.catatan.findIndex(t => /^\s*di\s*hadiri\s+balai\b/i.test(String(t || '')));
+  if (i >= 0) w.catatan[i] = baris; else w.catatan.unshift(baris);
+}
+
 function drafBaru(kunci, tw2, catatSumber) {
   const h = hitung(kunci);
   const banyak = h.ruas.length > 1;
-  const balai = (h.c.verif || {}).balai;
   const [notulis1, notulis2] = notulisBawaan(tw2);
 
   const umum = h.ruas.map(({ r }) => {
@@ -307,9 +334,7 @@ function drafBaru(kunci, tw2, catatSumber) {
     umum,
     keterangan: Object.fromEntries(h.ruas.map(({ r }) => [r.id, KES.map(() => '-')])),
     masalah: masalah.length ? masalah : [{ masalah: '', tl: '', status: '', alasan: '' }],
-    catatan: balai && balai.nama
-      ? [('Dihadiri balai: ' + balai.nama + (balai.gelar ? ', ' + balai.gelar : '')).replace(/\.*$/, '.')]
-      : ['Dihadiri balai '],
+    catatan: [barisBalai(kunci) || 'Dihadiri balai'],
     status: 'draf'
   };
 
@@ -432,7 +457,10 @@ function dokumenUntuk(kunci) {
   const diEditor = EDITOR === kunci && DRAF[kunci];
   const w = diEditor ? DRAF[kunci] : CACHE[kunci];
   if (!w) throw new Error('Berita acara daerah ini belum disusun.');
-  return w.beku ? w : dataDokumen(kunci, diEditor ? w : drafDari(kunci, w));
+  if (w.beku) return w;
+  const kerja = diEditor ? w : drafDari(kunci, w);
+  selaraskanBalai(kunci, kerja);
+  return dataDokumen(kunci, kerja);
 }
 
 async function unduh(kunci) {
@@ -611,6 +639,7 @@ function renderEditor() {
   const wadah = c.wadah;
   const w = DRAF[kunci];
   if (!wadah || !w) return;
+  selaraskanBalai(kunci, w);
   const x = dataDokumen(kunci, w);
   const terkunci = w.status === 'terbit';
   const kendala = kendalaTerbit(kunci, w);
@@ -772,6 +801,7 @@ function setJalur(obj, jalur, nilai) {
 /** Dokumen yang ditulis ke basis data. Saat terbit, angka hitungan ikut
     dibekukan supaya yang diunduh pemda sama dengan yang diterbitkan. */
 function bentukSimpan(kunci, w, terbit) {
+  selaraskanBalai(kunci, w);
   const m = akunSaya();
   const oleh = m ? { nama: m.nama || '', email: m.email || '' } : { nama: 'Admin', email: '' };
   const c = ctx(kunci);
