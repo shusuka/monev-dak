@@ -68,7 +68,12 @@ def main():
     if len(sys.argv) < 3:
         sys.exit('pakai: build-data-tw4.py <FisikJalan.xlsx> "<tanggal eMon>" [<kertas kerja.xlsx>]')
     berkas, tgl_emon = sys.argv[1], sys.argv[2]
-    kk = baca_kertas_kerja(sys.argv[3]) if len(sys.argv) > 3 else {}
+    # Tanpa berkas kertas kerja, kolom kk diambil dari data-tw4.js yang sudah
+    # ada: tarikan eMon baru tidak mengubah tematik, harga satuan, dan urutan.
+    if len(sys.argv) > 3:
+        kk = baca_kertas_kerja(sys.argv[3])
+    else:
+        kk = {r['id']: r['kk'] for d in baca_js('data-tw4.js', 'DATA_TW4').values() for r in d['ruas'] if r.get('kk')}
 
     tw3 = baca_js('data-tw3.js', 'DATA_TW3')
     ruas3 = {r['id']: (k, r) for k, d in tw3.items() for r in d['ruas']}
