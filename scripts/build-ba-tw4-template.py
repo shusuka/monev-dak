@@ -26,6 +26,31 @@ AKAR = Path(__file__).resolve().parent.parent
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 UMUM = ['lp', 'jp', 'lb', 'jb', 'tb', 'mk']   # urutan baris tabel Informasi Umum
 
+# Gambar tanda tangan 2:1, lebar 1,45 inci (muat di kolom notulis 2410 twip).
+TTD_CX, TTD_CY = 1325880, 662940
+GAMBAR_TTD = (
+    '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+    ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+    ' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"'
+    ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    '<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+    f'<wp:extent cx="{TTD_CX}" cy="{TTD_CY}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+    '<wp:docPr id="{n}900" name="Tanda tangan notulis {n}"/>'
+    '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+    '<pic:pic><pic:nvPicPr><pic:cNvPr id="{n}901" name="ttd{n}.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+    '<pic:blipFill><a:blip r:embed="rIdTtd{n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+    f'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{TTD_CX}" cy="{TTD_CY}"/></a:xfrm>'
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+    '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'
+).replace('{', '{{').replace('}', '}}').replace('{{n}}', '{n}')
+
+# PNG 1x1 transparan: isi bawaan slot tanda tangan.
+import base64
+PNG_KOSONG = base64.b64decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==')
+
 
 def teks(e):
     return ''.join(t.text or '' for t in e.iter(W + 't'))
@@ -127,6 +152,17 @@ def ubah(dok, jenis):
     isi_sel(sel(ttd)[0], '{notulis1}')
     isi_sel(sel(ttd)[1], '{notulis2}')
 
+    # Baris kosong di atas nama: slot gambar tanda tangan kedua notulis.
+    # Gambarnya word/media/ttd1.png dan ttd2.png; aplikasi menukar bytenya
+    # dengan tanda tangan notulis (assets/ttd/*.png), atau membiarkannya
+    # transparan bila tanda tangannya tidak ada.
+    kosong = tabel[4].findall(W + 'tr')[1]
+    for n, tc in enumerate(sel(kosong)[:2], start=1):
+        ps = tc.findall(W + 'p')
+        for p in ps[1:]:
+            tc.remove(p)
+        ps[0].append(ET.fromstring(GAMBAR_TTD.format(n=n)))
+
 
 def bangun(sumber, tujuan, jenis):
     with zipfile.ZipFile(sumber) as z:
@@ -141,10 +177,22 @@ def bangun(sumber, tujuan, jenis):
         pembuka = re.match(r'<w:document[^>]*>', asli[asli.index('<w:document'):]).group(0)
         baru = re.sub(r'^<w:document[^>]*>', pembuka, baru, count=1)
         baru = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + baru
+        rels = z.read('word/_rels/document.xml.rels').decode('utf-8')
+        tambahan = ''.join(
+            f'<Relationship Id="rIdTtd{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/ttd{n}.png"/>'
+            for n in (1, 2) if f'rIdTtd{n}' not in rels)
+        rels = rels.replace('</Relationships>', tambahan + '</Relationships>')
         with zipfile.ZipFile(tujuan, 'w', zipfile.ZIP_DEFLATED) as keluar:
             for info in z.infolist():
-                data = baru.encode('utf-8') if info.filename == 'word/document.xml' else z.read(info.filename)
+                if info.filename == 'word/document.xml':
+                    data = baru.encode('utf-8')
+                elif info.filename == 'word/_rels/document.xml.rels':
+                    data = rels.encode('utf-8')
+                else:
+                    data = z.read(info.filename)
                 keluar.writestr(info, data)
+            for n in (1, 2):
+                keluar.writestr(f'word/media/ttd{n}.png', PNG_KOSONG)
     print('ditulis', tujuan)
 
 

@@ -293,7 +293,10 @@ function balaiDaerah(kunci) {
 function barisBalai(kunci) {
   const b = balaiDaerah(kunci);
   if (!b) return '';
-  return ('Dihadiri balai: ' + String(b.nama).trim() + (b.gelar && String(b.gelar).trim() ? ', ' + String(b.gelar).trim() : '')).replace(/\.*$/, '.');
+  /* Format: "Dihadiri balai: Nama, Gelar (NIP 1980...)". */
+  const t = v => String(v || '').trim();
+  const nip = t(b.nip).replace(/\D/g, '');
+  return 'Dihadiri balai: ' + t(b.nama) + (t(b.gelar) ? ', ' + t(b.gelar) : '') + (nip ? ' (NIP ' + nip + ')' : '');
 }
 /** Butir pertama catatan yang masih berupa "Dihadiri balai ..." diganti
     identitas terbaru; butir yang sudah diubah menjadi kalimat lain dibiarkan. */
@@ -436,6 +439,25 @@ function isiTemplate(x) {
 /* ═══════════════════════════════════════════════════════════════
    5. BERKAS WORD
    ═══════════════════════════════════════════════════════════════ */
+/* Tanda tangan notulis (verifikator 1) di assets/ttd/. Nama dicocokkan dari
+   kata yang khas, karena notulis boleh diketik bebas ("Brigitta Yolanda",
+   "Yolanda", "Robby Hidayat", "Roby"). Yusrel dicek sebelum Yusuf. */
+const TTD = [
+  [/yolanda|brigitta/, 'yolanda'],
+  [/sinta/, 'sinta'],
+  [/akram/, 'akram'],
+  [/rob+y|hidayat/, 'robby'],
+  [/yusrel|wibawa/, 'yusrel'],
+  [/dyah|nurnaningtyas/, 'dyah'],
+  [/frandi/, 'frandi'],
+  [/amiruddin|yusuf/, 'yusuf']
+];
+function berkasTtd(nama) {
+  const n = String(nama || '').toLowerCase();
+  const c = n && TTD.find(([re]) => re.test(n));
+  return c ? 'assets/ttd/' + c[1] + '.png' : '';
+}
+
 async function susunBlob(x) {
   await Promise.all([muatSkrip(CDN_PIZZIP), muatSkrip(CDN_DOCXTPL)]);
   const res = await fetch(TEMPLATE[x.jenis]);
@@ -443,7 +465,18 @@ async function susunBlob(x) {
   const zip = new window.PizZip(await res.arrayBuffer());
   const doc = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => '' });
   doc.render(isiTemplate(x));
-  return doc.getZip().generate({
+  /* Slot tanda tangan di template berisi PNG transparan; bytenya ditukar
+     dengan tanda tangan notulis yang dikenali dari namanya. */
+  const keluar = doc.getZip();
+  for (const [n, nama] of [[1, x.notulis1], [2, x.notulis2]]) {
+    const berkas = berkasTtd(nama);
+    if (!berkas) continue;
+    try {
+      const r = await fetch(berkas);
+      if (r.ok) keluar.file(`word/media/ttd${n}.png`, await r.arrayBuffer(), { binary: true });
+    } catch (e) { console.warn('[MonevDAK] tanda tangan tak termuat:', berkas, e); }
+  }
+  return keluar.generate({
     type: 'blob',
     mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     compression: 'DEFLATE'
