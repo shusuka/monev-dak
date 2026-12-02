@@ -35,7 +35,6 @@ const NAMA_FORMAT = { '100': 'Format 100%', masalah: 'Format daerah bermasalah' 
 const CDN_PIZZIP  = 'https://unpkg.com/pizzip@3.2.0/dist/pizzip.min.js';
 const CDN_DOCXTPL = 'https://unpkg.com/docxtemplater@3.66.7/build/docxtemplater.js';
 const CDN_MAMMOTH = 'https://unpkg.com/mammoth@1.11.0/mammoth.browser.min.js';
-const NOTULIS2_BAKU = 'Imam Syafiq M.';
 
 /* Baris tabel Informasi Umum, urutan sama dengan template. Empat yang
    pertama ada di berita acara TW II (lp, jp, lb, jb) dan diisi awal dari sana. */
@@ -182,7 +181,10 @@ async function tulis(kunci, isi) {
 }
 
 /* ── isian awal dari berita acara TW II ─────────────────────────── */
-const normal = s => String(s || '').toUpperCase().replace(/^JL\.?\s*/, '').replace(/[^A-Z0-9]+/g, ' ').trim();
+/* "JALAN LATENG – BATIH", "Jl. Lateng - Batih", dan "LATENG - BATIH" dianggap sama. */
+const normal = s => String(s || '').toUpperCase()
+  .replace(/^\s*(?:JL|JLN|JALAN|RUAS(?:\s+JALAN)?)\b\.?\s*/, '')
+  .replace(/[^A-Z0-9]+/g, ' ').trim();
 
 function cocokRuas(r, daftar, satuSatu) {
   if (satuSatu && daftar.length === 1) return daftar[0];
@@ -201,7 +203,61 @@ async function ambilTw2(kunci) {
   if (!daftar.length) return null;
   daftar.sort((a, b) => waktu(b[1].diperbaruiAt) - waktu(a[1].diperbaruiAt));
   const ba = await getDoc(doc(store.db, 'beritaAcara', daftar[0][0]));
-  return ba.exists() ? { ...ba.data(), tanggalTeks: daftar[0][1].tanggalTeks || '' } : null;
+  if (!ba.exists()) return null;
+  /* Isi notulensi TW II disimpan di field `data` (lihat simpanArsip di
+     assets/berita-acara.js); tingkat atas dokumen hanya ringkasan. */
+  const dok = ba.data();
+  const isi = dok.data || dok;
+  const ringkas = daftar[0][1];
+  return {
+    ...isi,
+    notulis1: isi.notulis1 || ringkas.notulis1 || '',
+    notulis2: isi.notulis2 || ringkas.notulis2 || '',
+    tanggalTeks: ringkas.tanggalTeks || dok.tanggalTeks || ''
+  };
+}
+
+/* ── notulis: pasangan yang sama dengan TW II ─────────────────────── */
+const pasanganNotulis = () => (window.BA && window.BA.PASANGAN_NOTULIS) || [];
+const hurufSaja = s => String(s || '').toLowerCase().replace(/jalan/g, '').replace(/[^a-z]/g, '');
+
+/** Nama akun petugas (mis. "amiruddinyusufjalan") bukan nama notulis. */
+const namaAkun = s => /^[a-z0-9_.]*jalan[a-z0-9_.]*$/i.test(String(s || '').trim());
+
+/** Pasangan notulis bawaan: dari BA TW II daerah itu, atau pasangan yang
+    memuat nama petugas yang sedang masuk. */
+function notulisBawaan(tw2) {
+  if (tw2 && tw2.notulis1) return [tw2.notulis1, tw2.notulis2 || ''];
+  const m = akunSaya();
+  const saya = hurufSaja(m && m.nama) || hurufSaja(m && m.email && m.email.split('@')[0]);
+  const p = saya && pasanganNotulis().find(pr => pr.some(n => hurufSaja(n) === saya));
+  return p ? p.slice() : ['', ''];
+}
+
+/** Salin informasi umum (dan rencana output) BA TW II ke salinan kerja.
+    `timpa` = isian TW II menggantikan isi kotak; tanpanya hanya kotak kosong.
+    Mengembalikan ruas yang cocok. */
+function terapkanTw2(kunci, w, tw2, timpa) {
+  const ruas = ctx(kunci).d.ruas;
+  const umum2 = (tw2 && tw2.infoUmum) || [];
+  const progres2 = (tw2 && tw2.progres) || [];
+  const cocok = [];
+  w.umum.forEach(u => {
+    const r = ruas.find(x => x.id === u.id);
+    const lama = r && cocokRuas(r, umum2, ruas.length === 1);
+    if (!lama) return;
+    cocok.push(u.nama);
+    UMUM.forEach(({ k }) => KOLOM_UMUM.forEach(([s, nm]) => {
+      const v = String(lama[k + ({ E: 'Eksisting', R: 'Rencana', S: 'Realisasi', K: 'Keterangan' })[s]] || '').trim();
+      if (v && (timpa || !String(u[k + s] || '').trim())) u[k + s] = v;
+    }));
+  });
+  w.progres.forEach(p => {
+    const r = ruas.find(x => x.id === p.id);
+    const lama = r && cocokRuas(r, progres2, ruas.length === 1);
+    if (lama && lama.output && (timpa || !String(p.output || '').trim())) p.output = lama.output;
+  });
+  return cocok;
 }
 
 
@@ -221,31 +277,17 @@ function isiDariKertasKerja(o, r) {
   return n;
 }
 
-function drafBaru(kunci, tw2) {
+function drafBaru(kunci, tw2, catatSumber) {
   const h = hitung(kunci);
   const banyak = h.ruas.length > 1;
-  const progres2 = (tw2 && tw2.progres) || [];
-  const umum2 = (tw2 && tw2.infoUmum) || [];
-  const tugas = akunSaya();
   const balai = (h.c.verif || {}).balai;
+  const [notulis1, notulis2] = notulisBawaan(tw2);
 
   const umum = h.ruas.map(({ r }) => {
-    /* TW II lebih dulu (sudah diperiksa saat rakor sebelumnya), sisanya
-       dari keterangan kertas kerja. */
-    const lama = cocokRuas(r, umum2, h.ruas.length === 1) || {};
     const o = { id: r.id, nama: r.nama };
-    UMUM.forEach(({ k }) => {
-      o[k + 'E'] = lama[k + 'Eksisting'] || '';
-      o[k + 'R'] = lama[k + 'Rencana'] || '';
-      o[k + 'S'] = lama[k + 'Realisasi'] || '';
-      o[k + 'K'] = lama[k + 'Keterangan'] || '';
-    });
-    isiDariKertasKerja(o, r);
+    UMUM.forEach(({ k }) => KOLOM_UMUM.forEach(([s]) => { o[k + s] = ''; }));
     return o;
   });
-  SUMBER[kunci] = (tw2 ? 'Informasi umum diisi awal dari berita acara TW II' + (tw2.tanggalTeks ? ' (' + tw2.tanggalTeks + ')' : '')
-    + ', kotak yang masih kosong dari kertas kerja rakor.' : 'Informasi umum diisi awal dari keterangan kertas kerja rakor.')
-    + ' Isian otomatis berupa tebakan dari tulisan bebas: periksa, lengkapi Realisasi, dan sesuaikan dengan kondisi TW IV.';
 
   const masalah = h.ruas
     .filter(x => (x.j && x.j.kendala) || (x.p && x.p.tl))
@@ -254,14 +296,12 @@ function drafBaru(kunci, tw2) {
       tl: (x.p && x.p.tl) || '', status: '', alasan: ''
     }));
 
-  return {
+  const w = {
     tanggalIso: isoHariIni(),
-    notulis1: tugas && tugas.nama ? tugas.nama : '',
-    notulis2: NOTULIS2_BAKU,
+    notulis1, notulis2,
     progres: h.ruas.map(({ r }) => {
-      const lama = cocokRuas(r, progres2, h.ruas.length === 1);
       const vol = r.vol != null ? angka(r.vol) + (r.sat ? ' ' + r.sat : '') : '';
-      return { id: r.id, input: vol, output: (lama && lama.output) || vol };
+      return { id: r.id, input: vol, output: '' };
     }),
     umum,
     keterangan: Object.fromEntries(h.ruas.map(({ r }) => [r.id, KES.map(() => '-')])),
@@ -271,6 +311,18 @@ function drafBaru(kunci, tw2) {
       : ['Dihadiri balai '],
     status: 'draf'
   };
+
+  /* Urutan isian awal: BA TW II (sudah dibahas di rakor sebelumnya), lalu
+     kotak yang masih kosong dari keterangan kertas kerja rakor. */
+  const cocok = tw2 ? terapkanTw2(kunci, w, tw2, true) : [];
+  w.umum.forEach(u => isiDariKertasKerja(u, h.ruas.find(a => a.r.id === u.id).r));
+  w.progres.forEach(p => { if (!p.output) p.output = p.input; });
+  if (catatSumber) SUMBER[kunci] = (cocok.length
+    ? `Informasi umum ${cocok.length} dari ${h.ruas.length} ruas diambil dari berita acara TW II${tw2.tanggalTeks ? ' (' + tw2.tanggalTeks + ')' : ''}; kotak yang masih kosong dari kertas kerja rakor.`
+    : tw2 ? 'Berita acara TW II daerah ini ada, tetapi nama ruasnya tidak cocok dengan data TW IV; informasi umum diisi dari kertas kerja rakor.'
+      : 'Berita acara TW II daerah ini tidak ditemukan; informasi umum diisi dari kertas kerja rakor.')
+    + ' Periksa isinya dan sesuaikan dengan kondisi TW IV.';
+  return w;
 }
 
 /** Salinan kerja dari dokumen tersimpan; ruas yang belum tercatat ditambahkan. */
@@ -281,7 +333,10 @@ function drafDari(kunci, dok) {
     ...baru, ...JSON.parse(JSON.stringify(dok)),
     progres: baru.progres.map(x => ({ ...x, ...(byId(dok.progres, x.id) || {}) })),
     umum: baru.umum.map(x => ({ ...x, ...(byId(dok.umum, x.id) || {}) })),
-    keterangan: { ...baru.keterangan, ...(dok.keterangan || {}) }
+    keterangan: { ...baru.keterangan, ...(dok.keterangan || {}) },
+    /* Draf lama sempat menyimpan nama akun ("amiruddinyusufjalan") sebagai
+       notulis; diganti pasangan notulis yang benar. */
+    ...(namaAkun(dok.notulis1) ? { notulis1: baru.notulis1, notulis2: baru.notulis2 } : {})
   };
 }
 
@@ -292,7 +347,7 @@ async function siapkanDraf(kunci) {
   let tw2 = null;
   try { tw2 = await ambilTw2(kunci); }
   catch (e) { console.warn('[MonevDAK] berita acara TW II tak terbaca:', e); }
-  DRAF[kunci] = drafBaru(kunci, tw2);
+  DRAF[kunci] = drafBaru(kunci, tw2, true);
   return DRAF[kunci];
 }
 
@@ -580,6 +635,11 @@ function renderEditor() {
 
     <section class="glass mt-8 rounded-3xl p-5 md:p-6">
       ${judulBagian('Informasi rapat', 'Tempat tercetak tetap: Online melalui Zoom Meeting.')}
+      ${terkunci ? '' : `<label class="mt-4 block max-w-[420px] text-[12.5px] text-white/70">Pasangan notulis
+        <select onchange="BA4.pilihPasangan(this.value)" class="konf-input mt-1 w-full min-h-[44px] text-[13px] [&>option]:bg-ink">
+          <option value="">Pilih pasangan, atau ketik sendiri di bawah</option>
+          ${pasanganNotulis().map(([a, b], i) => `<option value="${i}" ${w.notulis1 === a && w.notulis2 === b ? 'selected' : ''}>${aman(a)} &amp; ${aman(b)}</option>`).join('')}
+        </select></label>`}
       <div class="mt-4 grid gap-4 md:grid-cols-3">
         <label class="block text-[12.5px] text-white/70">Tanggal rapat${input('tanggalIso', w.tanggalIso, 'Tanggal rapat', { type: 'date', kunci: terkunci })}</label>
         <label class="block text-[12.5px] text-white/70">Notulis 1 (korwil)${input('notulis1', w.notulis1, 'Notulis 1', { kunci: terkunci, ph: 'Nama notulis 1' })}</label>
@@ -602,7 +662,10 @@ function renderEditor() {
     </section>
 
     <section class="glass mt-5 rounded-3xl p-5 md:p-6">
-      ${judulBagian('Informasi umum kegiatan', 'Eksisting: kondisi jalan sebelum ditangani. Rencana: sesuai RK/kontrak. Realisasi: hasil di lapangan. Keterangan: alasan bila realisasi berbeda dari rencana, atau "Sesuai". Isian kosong tercetak sebagai strip (-); baris baru dengan Enter.')}
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-[240px] flex-1">${judulBagian('Informasi umum kegiatan', 'Eksisting: kondisi jalan sebelum ditangani. Rencana: sesuai RK/kontrak. Realisasi: hasil di lapangan. Keterangan: alasan bila realisasi berbeda dari rencana, atau "Sesuai". Isian kosong tercetak sebagai strip (-); baris baru dengan Enter.')}</div>
+        ${terkunci || !pakaiFirebase() ? '' : `<button type="button" onclick="BA4.ambilTw2()" ${SIBUK ? 'disabled' : ''} class="${KELAS_TOMBOL}">${SIBUK === 'tw2' ? 'Mengambil…' : 'Ambil dari BA TW II'}</button>`}
+      </div>
       <div class="mt-4 space-y-6">${x.umum.map((u, i) => {
         const ket = ((c.d.ruas.find(r => r.id === u.id) || {}).kk || {}).ket || '';
         return `
@@ -827,6 +890,40 @@ window.BA4 = {
     renderEditor();
     const t = document.querySelector(`[data-p="masalah.${i}.alasan"]`);
     if (t) t.focus();
+  },
+
+  pilihPasangan(i) {
+    const w = DRAF[EDITOR];
+    const p = pasanganNotulis()[+i];
+    if (!w || !p) return;
+    w.notulis1 = p[0]; w.notulis2 = p[1];
+    renderEditor();
+  },
+
+  /** Isi ulang informasi umum dan rencana output dari BA TW II daerah ini.
+      Isian TW II menggantikan isi kotak; kotak yang di TW II kosong dibiarkan. */
+  async ambilTw2() {
+    const kunci = EDITOR, w = DRAF[kunci];
+    if (!w || SIBUK) return;
+    SIBUK = 'tw2';
+    renderEditor();
+    try {
+      const tw2 = await ambilTw2(kunci);
+      if (!tw2) { toast('Berita acara TW II daerah ini tidak ditemukan di arsip.'); return; }
+      const cocok = terapkanTw2(kunci, w, tw2, true);
+      if (namaAkun(w.notulis1) || !w.notulis1.trim()) [w.notulis1, w.notulis2] = notulisBawaan(tw2);
+      const total = w.umum.length;
+      toast(cocok.length
+        ? `Informasi umum ${cocok.length} dari ${total} ruas diambil dari BA TW II${tw2.tanggalTeks ? ' (' + tw2.tanggalTeks + ')' : ''}.`
+          + (cocok.length < total ? ' Ruas lain namanya tidak cocok, isi manual.' : '') + ' Simpan draf supaya tersimpan.'
+        : 'BA TW II ada, tetapi tidak ada nama ruas yang cocok dengan data TW IV.');
+    } catch (e) {
+      console.error('[MonevDAK] BA TW II gagal diambil:', e);
+      toast('BA TW II gagal diambil: ' + (e.code === 'permission-denied' ? 'akun ini tidak berizin membaca arsip TW II.' : (e.message || e.code)));
+    } finally {
+      SIBUK = '';
+      renderEditor();
+    }
   },
 
   /** Tombol per ruas: isi kotak kosong informasi umum dari kertas kerja. */

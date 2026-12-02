@@ -2795,6 +2795,8 @@ async function tampilkanArsip() {
    ═══════════════════════════════════════════════════════════════ */
 window.BA = {
   akunPfid,
+  /* Dipakai juga oleh berita acara TW IV (assets/berita-acara-tw4.js). */
+  PASANGAN_NOTULIS,
 
   /** Menu penyusunan hanya untuk petugas PFID; arsip terbuka juga bagi pemda,
       isinya dibatasi ke daerah masing-masing. Menunya ada dua tempat —
