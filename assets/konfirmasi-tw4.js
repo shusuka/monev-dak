@@ -84,6 +84,7 @@ let PUTUS = {};         // salinan kerja putusan verifikator per ruas
 let BALAI = {};         // kunci → salinan kerja identitas pejabat balai
 let PILIH = null;       // kunci daerah yang sedang ditinjau
 let SARING = { prov: '', status: '', cari: '' };
+let PROV_BUKA = new Set();   // provinsi yang kartunya sedang terbuka di daftar pusat
 let WADAH = null;       // elemen tempat menggambar
 let MODE_ADMIN = false; // dipanggil dari panel admin, bukan dari menu aplikasi
 let SIBUK = '';
@@ -1111,13 +1112,26 @@ function renderPusat() {
 
   const prov = [...new Set(semua.map(x => x.prov))].sort((a, b) => a.localeCompare(b, 'id'));
   const q = SARING.cari.trim().toLowerCase();
+  const ba = k => (window.BA4 ? window.BA4.statusBa(k) : '');
+  const cocokStatus = x => !SARING.status
+    || (SARING.status.startsWith('ba-') ? ba(x.kunci) === SARING.status.slice(3) : x.st === SARING.status);
   const tampil = semua
-    .filter(x => (!SARING.prov || x.prov === SARING.prov)
-              && (!SARING.status || x.st === SARING.status)
+    .filter(x => (!SARING.prov || x.prov === SARING.prov) && cocokStatus(x)
               && (!q || (x.kab + ' ' + x.prov).toLowerCase().includes(q)))
-    /* Yang menunggu tindakan pusat di atas, baru sisanya per wilayah. */
-    .sort((a, b) => URUT_PUSAT.indexOf(a.st) - URUT_PUSAT.indexOf(b.st)
-      || a.prov.localeCompare(b.prov, 'id') || a.kab.localeCompare(b.kab, 'id'));
+    /* Yang menunggu tindakan pusat di atas, baru sisanya urut nama. */
+    .sort((a, b) => URUT_PUSAT.indexOf(a.st) - URUT_PUSAT.indexOf(b.st) || a.kab.localeCompare(b.kab, 'id'));
+
+  /* Satu kartu per provinsi. Kartunya tertutup supaya daftar 164 daerah
+     tidak memanjang; begitu ada saringan atau pencarian, atau provinsinya
+     hanya satu, semuanya dibuka karena yang dicari orang adalah barisnya. */
+  const grup = prov.map(p => ({ prov: p, daftar: tampil.filter(x => x.prov === p) })).filter(g => g.daftar.length);
+  const paksaBuka = !!(q || SARING.prov || SARING.status) || grup.length === 1;
+  const terbuka = g => paksaBuka || PROV_BUKA.has(g.prov);
+  const adaTertutup = grup.some(g => !terbuka(g));
+  const jumlahN = daftar => daftar.reduce((a, x) => {
+    Object.keys(a).forEach(k => { a[k] += x.n[k] || 0; });
+    return a;
+  }, { total: 0, belum: 0, draf: 0, dikirim: 0, kembali: 0, verif: 0 });
 
   const kartuAngka = (angka, label, rgb, i) => `<div class="glass konf-muncul rounded-3xl p-5" style="animation-delay:${(0.05 * i).toFixed(2)}s">
       <p class="text-[30px] font-semibold tabular-nums leading-none" style="color:rgb(${rgb})">${angka}</p>
@@ -1131,7 +1145,8 @@ function renderPusat() {
     <h1 class="konf-muncul mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[40px]" style="animation-delay:.05s">Daerah yang Anda verifikasi</h1>`}
     <p class="konf-muncul mt-3 max-w-[720px] text-[14.5px] leading-[1.7] text-white/60" style="animation-delay:.08s">
       Pemda memeriksa angka eMonitoring per ${TGL_EMON} untuk tiap ruasnya. Tinjau kirimannya, cocokkan foto 0%, 50%, dan 100% dengan eMon,
-      isi kesesuaian item dan identitas pejabat balai, lalu verifikasi atau kembalikan dengan catatan.${!MODE_ADMIN && TUGAS
+      isi kesesuaian item dan identitas pejabat balai, lalu verifikasi atau kembalikan dengan catatan.
+      Setelah semua ruas sebuah daerah terverifikasi, buka daerahnya untuk menyusun dan menerbitkan berita acara.${!MODE_ADMIN && TUGAS
         ? ` <span class="text-white/45">Penugasan dari admin: ${semua.length} daerah.</span>` : ''}</p>
 
     <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1148,6 +1163,8 @@ function renderPusat() {
       <select onchange="KONF.saring('status',this.value)" aria-label="Saring status" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
         <option value="">Semua status</option>
         ${['dikirim', 'kembali', 'draf', 'verif', 'belum'].map(st => `<option value="${st}" ${SARING.status === st ? 'selected' : ''}>${st === 'draf' ? 'Sebagian / draf' : STATUS[st].label}</option>`).join('')}
+        ${window.BA4 ? `<optgroup label="Berita acara">${[['ba-siap', 'BA siap disusun'], ['ba-draf', 'BA draf'], ['ba-terbit', 'BA terbit']]
+          .map(([v, t]) => `<option value="${v}" ${SARING.status === v ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>` : ''}
       </select>
       <div class="glass flex items-center gap-2 rounded-full px-5 py-2.5">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="h-4 w-4 text-white/50"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -1155,29 +1172,52 @@ function renderPusat() {
           class="w-40 bg-transparent text-[13px] outline-none placeholder:text-white/40" />
       </div>
       <div class="ml-auto flex flex-wrap gap-2">
+        ${grup.length > 1 && !paksaBuka ? `<button type="button" onclick="KONF.bukaSemuaProv(${adaTertutup})" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">${adaTertutup ? 'Buka semua provinsi' : 'Tutup semua provinsi'}</button>` : ''}
         <button type="button" onclick="KONF.muatUlang()" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Muat ulang</button>
         <button type="button" onclick="KONF.unduh()" class="cta-glow rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Unduh kertas kerja (.xlsx)</button>
       </div>
     </div>
 
-    <div class="glass mt-6 overflow-hidden rounded-3xl">
-      ${tampil.length ? tampil.map((x, i) => `
-        <button type="button" onclick="KONF.periksa('${x.kunci}')"
-          class="konf-daerah konf-muncul flex w-full flex-wrap items-center gap-x-5 gap-y-2 border-b border-white/[.07] px-5 py-4 text-left last:border-0 md:px-6"
-          style="animation-delay:${Math.min(0.3 + i * 0.025, 0.9).toFixed(3)}s">
-          <div class="min-w-[200px] flex-[1.3]">
-            <p class="text-[15px] font-semibold">${aman(x.kab)}</p>
-            <p class="text-[12px] text-white/45">${aman(x.prov)}</p>
+    <div class="mt-6 space-y-3">
+      ${grup.length ? grup.map((g, gi) => {
+        const n = jumlahN(g.daftar);
+        const buka = terbuka(g);
+        const idIsi = 'konfProv-' + gi;
+        const terbit = g.daftar.filter(x => ba(x.kunci) === 'terbit').length;
+        const siap = g.daftar.filter(x => ba(x.kunci) === 'siap').length;
+        return `<section class="glass konf-muncul overflow-hidden rounded-3xl" style="animation-delay:${Math.min(0.2 + gi * 0.03, 0.6).toFixed(2)}s">
+          <button type="button" onclick="KONF.bukaProv(${aman(JSON.stringify(g.prov))})" aria-expanded="${buka}" aria-controls="${idIsi}"
+            class="flex min-h-[44px] w-full flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 text-left transition hover:bg-white/[.03] md:px-6">
+            <div class="min-w-[200px] flex-[1.3]">
+              <p class="text-[16px] font-semibold">${aman(g.prov)}</p>
+              <p class="text-[12px] text-white/55">${g.daftar.length} daerah · ${n.verif}/${n.total} ruas terverifikasi${n.dikirim ? ' · <span class="text-sky-300">' + n.dikirim + ' menunggu</span>' : ''}</p>
+            </div>
+            <div class="min-w-[160px] flex-1">
+              <div class="flex h-2 gap-[2px] overflow-hidden rounded-full bg-white/[.06]">${segmen(n)}</div>
+              ${window.BA4 ? `<p class="mt-1.5 text-[11.5px] tabular-nums text-white/55">Berita acara: ${terbit}/${g.daftar.length} terbit${siap ? ' · <span class="text-amber-200">' + siap + ' siap disusun</span>' : ''}</p>` : ''}
+            </div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+              class="h-4 w-4 shrink-0 text-white/50 transition-transform ${buka ? 'rotate-180' : ''}"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="${idIsi}" ${buka ? '' : 'hidden'} class="border-t border-white/[.07]">
+            ${g.daftar.map(x => `
+            <button type="button" onclick="KONF.periksa('${x.kunci}')"
+              class="konf-daerah flex w-full flex-wrap items-center gap-x-5 gap-y-2 border-b border-white/[.07] px-5 py-3.5 text-left last:border-0 md:px-6">
+              <div class="min-w-[180px] flex-[1.3]">
+                <p class="text-[15px] font-semibold">${aman(x.kab)}</p>
+              </div>
+              <div class="min-w-[180px] flex-1">
+                <div class="flex h-2 gap-[2px] overflow-hidden rounded-full bg-white/[.06]">${segmen(x.n)}</div>
+                <p class="mt-1.5 text-[11.5px] tabular-nums text-white/55">${x.n.verif}/${x.n.total} terverifikasi${x.n.dikirim ? ' · ' + x.n.dikirim + ' menunggu' : ''}${x.n.kembali ? ' · ' + x.n.kembali + ' dikembalikan' : ''}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 sm:w-[300px] sm:justify-end">${window.BA4 ? window.BA4.chip(x.kunci) : ''}${chip(x.st, true)}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="konf-maju h-4 w-4 text-white/40"><path d="M9 6l6 6-6 6"/></svg>
+              </div>
+            </button>`).join('')}
           </div>
-          <div class="min-w-[180px] flex-1">
-            <div class="flex h-2 gap-[2px] overflow-hidden rounded-full bg-white/[.06]">${segmen(x.n)}</div>
-            <p class="mt-1.5 text-[11.5px] tabular-nums text-white/50">${x.n.verif}/${x.n.total} terverifikasi${x.n.dikirim ? ' · ' + x.n.dikirim + ' menunggu' : ''}${x.n.kembali ? ' · ' + x.n.kembali + ' dikembalikan' : ''}</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-3">${window.BA4 ? window.BA4.chip(x.kunci) : ''}${chip(x.st, true)}
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="konf-maju h-4 w-4 text-white/40"><path d="M9 6l6 6-6 6"/></svg>
-          </div>
-        </button>`).join('')
-      : '<p class="px-6 py-10 text-center text-[14px] text-white/50">Tidak ada daerah yang cocok dengan saringan.</p>'}
+        </section>`;
+      }).join('')
+      : '<p class="glass rounded-3xl px-6 py-10 text-center text-[14px] text-white/55">Tidak ada daerah yang cocok dengan saringan.</p>'}
     </div>`;
 }
 
@@ -2000,7 +2040,7 @@ window.KONF = {
 
   reset() {
     KONF = {}; VERIF = {}; SEBELUM = {}; DIMUAT = {}; BUKA = new Set(); EDIT = {}; PUTUS = {}; BALAI = {};
-    PILIH = null; SARING = { prov: '', status: '', cari: '' }; SIBUK = '';
+    PILIH = null; SARING = { prov: '', status: '', cari: '' }; SIBUK = ''; PROV_BUKA = new Set();
     TUGAS = undefined; SEMUA_TUGAS = null;
     if (window.BA4) window.BA4.reset();
   },
@@ -2026,6 +2066,16 @@ window.KONF = {
     (MODE_ADMIN ? el('#adKonf') : WADAH).scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   kembaliDaftar() { PILIH = null; BUKA = new Set(); renderPusat(); },
+  bukaProv(p) {
+    if (PROV_BUKA.has(p)) PROV_BUKA.delete(p); else PROV_BUKA.add(p);
+    renderPusat();
+    const t = Array.from(WADAH.querySelectorAll('[aria-controls^="konfProv-"]')).find(b => b.textContent.includes(p));
+    if (t) t.focus();
+  },
+  bukaSemuaProv(buka) {
+    PROV_BUKA = buka ? new Set(daftarDaerah().map(x => x.prov)) : new Set();
+    renderPusat();
+  },
   kes(id, i, v) {
     const r = DATA[PILIH].ruas.find(x => x.id === id);
     salinanPutusan(PILIH, r).kes[i] = v;
