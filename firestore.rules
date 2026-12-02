@@ -311,6 +311,16 @@ service cloud.firestore {
       allow write: if isAdmin() || isV1(kunci);
     }
 
+    // Berita acara rakor TW IV, satu dokumen per daerah. Disusun dan
+    // diterbitkan V1 daerah itu (atau admin). Pemda hanya membaca berita
+    // acara daerahnya sendiri, dan hanya setelah terbit.
+    match /beritaAcaraTw4/{kunci} {
+      allow read: if isAdmin() || isV1(kunci)
+        || (kunci != '' && kunci == kunciPeserta()
+            && resource != null && resource.data.get('status', '') == 'terbit');
+      allow write: if isAdmin() || isV1(kunci);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

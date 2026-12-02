@@ -489,6 +489,7 @@ function renderPemda() {
       bila angkanya benar, atau ketik angka terakhir bila sudah berubah. Tandai juga foto kegiatan 0%, 50%, dan 100% yang sudah diunggah.
       Setelah dikirim, verifikator V1 daerah Anda akan memeriksanya.
     </p>
+    ${window.BA4 ? `<div class="mt-7">${window.BA4.panelPemda(kunci)}</div>` : ''}
 
     <div class="konf-muncul mt-9 grid gap-4 md:grid-cols-[auto,1fr]" style="animation-delay:.15s">
       <div class="glass flex items-center gap-6 rounded-3xl p-6">
@@ -1172,7 +1173,7 @@ function renderPusat() {
             <div class="flex h-2 gap-[2px] overflow-hidden rounded-full bg-white/[.06]">${segmen(x.n)}</div>
             <p class="mt-1.5 text-[11.5px] tabular-nums text-white/50">${x.n.verif}/${x.n.total} terverifikasi${x.n.dikirim ? ' · ' + x.n.dikirim + ' menunggu' : ''}${x.n.kembali ? ' · ' + x.n.kembali + ' dikembalikan' : ''}</p>
           </div>
-          <div class="flex items-center gap-3">${chip(x.st, true)}
+          <div class="flex flex-wrap items-center gap-3">${window.BA4 ? window.BA4.chip(x.kunci) : ''}${chip(x.st, true)}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="konf-maju h-4 w-4 text-white/40"><path d="M9 6l6 6-6 6"/></svg>
           </div>
         </button>`).join('')
@@ -1197,7 +1198,8 @@ function renderDetailPusat() {
       ${KONF[kunci] || VERIF[kunci] ? `<button type="button" onclick="KONF.hapusDataDaerah()" ${SIBUK ? 'disabled' : ''}
         class="rounded-full border border-rose-400/40 px-4 py-2 text-[12.5px] font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40">Hapus data &amp; minta pemda input ulang</button>` : ''}
     </div>
-    <div id="konfBalai" class="mt-7">${panelBalai(kunci)}</div>
+    ${window.BA4 ? `<div class="mt-7">${window.BA4.panelPusat(kunci)}</div>` : ''}
+    <div id="konfBalai" class="mt-5">${panelBalai(kunci)}</div>
     <div class="mt-5 space-y-4">${d.ruas.map((r, i) => kartuPusat(kunci, r, i)).join('')}</div>`;
 }
 
@@ -1931,7 +1933,24 @@ function setLabelNav(warna) {
   });
 }
 
+/** Berita acara TW IV (assets/berita-acara-tw4.js). Gagal dibaca tidak
+    menghalangi konfirmasi: panelnya saja yang kosong. */
+async function muatBa(daftar, admin) {
+  if (!window.BA4) return;
+  try { await window.BA4.muat(daftar, admin); }
+  catch (e) { console.warn('[MonevDAK] berita acara TW IV tak terbaca:', e); }
+}
+
 window.KONF = {
+  /** Data satu daerah untuk modul berita acara TW IV. */
+  konteks(kunci) {
+    return {
+      d: DATA[kunci], konf: KONF[kunci], verif: VERIF[kunci],
+      status: id => statusRuas(kunci, id),
+      wadah: WADAH, pusat: iniPusat()
+    };
+  },
+
   /** Menu aplikasi: pemda melihat daerahnya, petugas PFID melihat semua. */
   async render() {
     MODE_ADMIN = false;
@@ -1942,11 +1961,11 @@ window.KONF = {
       if (iniPusat()) {
         await muatTugas();
         if (!daerahTugas().length) { gambarBelumTugas(); tandaiNav(); return; }
-        await muatSemua(); renderPusat();
+        await muatSemua(); await muatBa(daerahTugas(), false); renderPusat();
       }
       /* Pemda baru boleh mengonfirmasi setelah pre test TW IV dikerjakan. */
       else if (typeof preBeres === 'function' && !preBeres() && window.TUTOR) WADAH.innerHTML = window.TUTOR.layarTerkunci();
-      else { await muatDaerah(kunciSaya()); renderPemda(); }
+      else { await muatDaerah(kunciSaya()); await muatBa([kunciSaya()], false); renderPemda(); }
       tandaiNav();
     } catch (e) { console.error(e); gambarGalat(e); }
   },
@@ -1960,6 +1979,7 @@ window.KONF = {
     try {
       await muatSemua(paksa);
       try { await semuaTugas(paksa); } catch (e) { console.warn('[MonevDAK] penugasan V1 tak terbaca:', e); SEMUA_TUGAS = []; }
+      await muatBa(Object.keys(DATA), true);
       renderPusat();
     }
     catch (e) { console.error(e); gambarGalat(e); }
@@ -1982,6 +2002,7 @@ window.KONF = {
     KONF = {}; VERIF = {}; SEBELUM = {}; DIMUAT = {}; BUKA = new Set(); EDIT = {}; PUTUS = {}; BALAI = {};
     PILIH = null; SARING = { prov: '', status: '', cari: '' }; SIBUK = '';
     TUGAS = undefined; SEMUA_TUGAS = null;
+    if (window.BA4) window.BA4.reset();
   },
 
   buka(id) {
