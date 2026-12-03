@@ -4,8 +4,8 @@
    Pemda menjalankan empat misi berurutan:
      1. Pre test
      2. Konfirmasi data ruas  (terkunci sampai pre test selesai)
-     3. Survei kepuasan       (terbuka setelah konfirmasi terkirim)
-     4. Post test             (terbuka setelah survei terisi)
+     3. Survei kepuasan       (terbuka setelah semua ruas diverifikasi V1)
+     4. Post test             (terbuka setelah survei terisi dan ruas diverifikasi)
 
    Isinya:
      - Tur bergaya tutorial game saat akun pemda pertama kali dibuka di
@@ -52,7 +52,14 @@ function tandai(k) {
    ini tidak punya ruas di kertas kerja, sehingga misinya dilewati. */
 let NKONF;
 const adaKonf = () => !!NKONF && NKONF.total > 0;
-const konfBeres = () => !adaKonf() || (NKONF.dikirim + NKONF.verif === NKONF.total && !NKONF.kembali);
+/* konfTerkirim: bagian pemda beres (semua ruas terkirim, tak ada yang
+   dikembalikan). konfBeres: semua ruas sudah diverifikasi V1; baru ini yang
+   membuka survei kepuasan dan post test. */
+const konfTerkirim = () => !adaKonf() || (NKONF.dikirim + NKONF.verif === NKONF.total && !NKONF.kembali);
+const konfBeres = () => !adaKonf() || NKONF.verif === NKONF.total;
+async function bacaKonf() {
+  try { NKONF = await window.KONF.ringkasSaya(true); } catch (e) {}
+}
 
 /* Survei kepuasan TW IV sudah terisi atau belum (dari SURVEI.sudahDiisi). */
 let SURV = false;
@@ -425,7 +432,7 @@ function mulaiTur() {
       teks: `Saya ${NAMA}, petugas lapangan yang akan memandu Anda di Triwulan IV. Ada 4 misi yang dikerjakan berurutan. Yuk, kita lihat satu per satu, tidak lama kok!` },
     { sasaran: '#dashMisi', mood: 'tunjuk', label: 'MISI ANDA',
       judul: 'Ini papan misi Anda',
-      teks: 'Urutannya: ① Pre test → ② Konfirmasi data ruas → ③ Survei kepuasan → ④ Post test. Misi berikutnya terbuka setelah misi sebelumnya selesai, dan progresnya tercatat di sini.' },
+      teks: 'Urutannya: ① Pre test → ② Konfirmasi data ruas → ③ Survei kepuasan → ④ Post test. Misi berikutnya terbuka setelah misi sebelumnya selesai. Survei dan post test baru terbuka setelah data ruas Anda diverifikasi V1.' },
     { sasaran: '[data-tutor="pre"]', mood: 'tunjuk', label: 'MISI 1',
       judul: pre ? 'Misi 1 · Pre test — sudah beres ✅' : 'Misi 1 · Pre test',
       teks: pre ? 'Pre test Anda sudah tercatat. Mantap! Nilainya bisa dilihat di kartu ini beserta pembahasannya.'
@@ -434,7 +441,7 @@ function mulaiTur() {
     { sasaran: sasaranKonf, mood: 'tunjuk', label: 'MISI 2',
       judul: 'Misi 2 · Konfirmasi data ruas',
       teks: adaKonf()
-        ? `Periksa angka eMonitoring tiap ruas ${akun().kab}: klik "Sesuai" bila benar, atau "Perbarui" lalu "Submit" angka terbarunya. Setelah itu kirim ke verifikator V1. ${preOk() ? '' : '🔒 Terbuka setelah pre test selesai.'}`
+        ? `Periksa angka eMonitoring tiap ruas ${akun().kab}: klik "Sesuai" bila benar, atau "Perbarui" lalu "Submit" angka terbarunya. Setelah itu kirim ke verifikator V1. Misi ini selesai ketika V1 memverifikasi semua ruas. ${preOk() ? '' : '🔒 Terbuka setelah pre test selesai.'}`
         : 'Daerah Anda tidak punya ruas di data eMon TW IV, jadi misi ini otomatis dilewati.' },
     { sasaran: () => [...document.querySelectorAll('[data-misi="survei"],[data-nav="survei"]')], mood: 'tunjuk', label: 'MISI 3',
       judul: SURV ? 'Misi 3 · Survei kepuasan — sudah diisi ✅' : 'Misi 3 · Survei kepuasan',
@@ -447,12 +454,15 @@ function mulaiTur() {
   if (!pre && tesSiap()) langkah.push({ sasaran: '[data-tutor="pre"]', mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
     judul: 'Ayo mulai! Klik kartu yang bersinar',
     teks: 'Klik kartu Pre test yang bersinar untuk memulai misi pertama. Semangat! 💪' });
-  else if (!konfBeres() && preOk()) langkah.push({ sasaran: () => document.querySelector('#dashKonf button'), mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
+  else if (!konfTerkirim() && preOk()) langkah.push({ sasaran: () => document.querySelector('#dashKonf button'), mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
     judul: 'Lanjut ke Misi 2',
     teks: (pre ? 'Pre test sudah beres. ' : '') + 'Klik tombol yang bersinar untuk memeriksa data ruas Anda.' });
+  else if (!konfBeres() && !post) langkah.push({ sasaran: '#dashMisi', mood: 'pikir', label: 'MENUNGGU V1',
+    judul: 'Data Anda sedang diverifikasi',
+    teks: `Semua ruas sudah terkirim. Survei kepuasan dan post test terbuka setelah verifikator V1 memverifikasi semua ruas (${NKONF.verif}/${NKONF.total} sudah). Buka lagi dashboard ini nanti untuk melihat perkembangannya.` });
   else if (!SURV && !post) langkah.push({ sasaran: '[data-misi="survei"] button', mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
     judul: 'Lanjut ke Misi 3',
-    teks: 'Data ruas sudah terkirim. Klik tombol yang bersinar untuk mengisi survei kepuasan.' });
+    teks: 'Data ruas sudah diverifikasi V1. Klik tombol yang bersinar untuk mengisi survei kepuasan.' });
   else if (!post) langkah.push({ sasaran: '[data-tutor="post"]', mood: 'halo', klikSasaran: true, label: 'KLIK DI SINI',
     judul: 'Tinggal satu misi lagi!',
     teks: 'Klik kartu Post test yang bersinar untuk menyelesaikan misi terakhir.' });
@@ -475,11 +485,19 @@ function ajakKonfirmasi() {
   { konfeti: true });
 }
 
+/* Semua ruas terkirim, tetapi V1 belum selesai memverifikasi. */
+function kabarTunggu() {
+  tandai('kirimOk');
+  notif({ mood: 'senang', judul: 'Data ruas terkirim 👍',
+    teks: `Terima kasih, data ruas ${amanT(akun().kab)} sudah sampai di verifikator V1. Survei kepuasan dan post test terbuka setelah V1 memverifikasi semua ruas. Saya kabari di dashboard begitu terbuka.`,
+    tombol: [{ teks: 'Siap', utama: true, aksi: 'tutup' }] });
+}
+
 function ajakSurvei() {
   tandai('konfOk');
-  notif({ mood: 'senang', judul: adaKonf() ? 'Misi 2 beres! Data ruas terkirim 🎉' : 'Lanjut ke Misi 3',
+  notif({ mood: 'senang', judul: adaKonf() ? 'Misi 2 beres! Data ruas terverifikasi 🎉' : 'Lanjut ke Misi 3',
     teks: (adaKonf()
-      ? 'Terima kasih, data ruas Anda sudah sampai di verifikator. '
+      ? 'Verifikator V1 sudah memverifikasi semua data ruas Anda. '
       : 'Daerah Anda tidak punya ruas untuk dikonfirmasi, jadi misi 2 dilewati. ')
       + 'Sekarang Misi 3: isi survei kepuasan rapat koordinasi TW IV, sekitar dua menit.',
     tombol: [{ teks: 'Nanti', aksi: 'tutup' }, { teks: 'Isi survei →', utama: true, aksi: () => go('survei') }] },
@@ -510,16 +528,21 @@ function renderMisi() {
   if (!kotak) return;
   if (!pemda()) { kotak.className = 'hidden'; kotak.innerHTML = ''; return; }
   const pre = sudah('pre'), post = sudah('post'), konf = preOk() && konfBeres();
+  const kirim = preOk() && konfTerkirim();
   const terkirim = adaKonf() ? NKONF.dikirim + NKONF.verif : 0;
+  const tungguV1 = !adaKonf() ? '' : 'Terbuka setelah V1 memverifikasi semua ruas';
   const misi = [
     { judul: 'Pre test', ket: pre ? 'Selesai' : !tesSiap() ? 'Soal sedang disiapkan' : (ATURAN_SOAL() || 'Kerjakan sekali'), beres: pre, kunci: !tesSiap(), ketKunci: 'Soal sedang disiapkan',
       aksi: pre ? `showResult('pre')` : `startQuiz('pre')`, tombol: pre ? 'Lihat' : 'Mulai' },
-    { judul: 'Konfirmasi data', ket: !adaKonf() ? 'Tidak ada ruas — dilewati' : konf ? 'Semua ruas terkirim'
-        : NKONF.kembali ? NKONF.kembali + ' ruas dikembalikan verifikator' : terkirim + '/' + NKONF.total + ' ruas terkirim',
-      beres: konf, kunci: !preOk(), aksi: `go('konfirmasi')`, tombol: konf ? 'Lihat' : 'Periksa' },
-    { id: 'survei', judul: 'Survei kepuasan', ket: SURV ? 'Sudah diisi' : 'Sekitar 2 menit', beres: SURV || post, kunci: !konf,
-      aksi: `go('survei')`, tombol: SURV ? 'Lihat' : 'Isi' },
-    { judul: 'Post test', ket: post ? 'Selesai' : !tesSiap() ? 'Soal sedang disiapkan' : 'Ukur peningkatan nilai', beres: post, kunci: !pre || !konf || !SURV, ketKunci: tesSiap() ? '' : 'Soal sedang disiapkan',
+    { judul: 'Konfirmasi data', ket: !adaKonf() ? 'Tidak ada ruas, dilewati' : konf ? 'Semua ruas terverifikasi V1'
+        : NKONF.kembali ? NKONF.kembali + ' ruas dikembalikan verifikator'
+        : kirim ? 'Menunggu verifikasi V1 · ' + NKONF.verif + '/' + NKONF.total + ' ruas'
+        : terkirim + '/' + NKONF.total + ' ruas terkirim',
+      beres: konf, kunci: !preOk(), aksi: `go('konfirmasi')`, tombol: konf || kirim ? 'Lihat' : 'Periksa' },
+    { id: 'survei', judul: 'Survei kepuasan', ket: SURV ? 'Sudah diisi' : 'Sekitar 2 menit', beres: post || (SURV && konf), kunci: !konf,
+      ketKunci: kirim ? tungguV1 : '', aksi: `go('survei')`, tombol: SURV ? 'Lihat' : 'Isi' },
+    { judul: 'Post test', ket: post ? 'Selesai' : !tesSiap() ? 'Soal sedang disiapkan' : 'Ukur peningkatan nilai', beres: post, kunci: !pre || !konf || !SURV,
+      ketKunci: !tesSiap() ? 'Soal sedang disiapkan' : kirim && !konf ? tungguV1 : '',
       aksi: post ? `showResult('post')` : `startQuiz('post')`, tombol: post ? 'Lihat' : 'Mulai' }
   ];
   /* Pre test yang soalnya belum ada tidak dihitung sebagai misi aktif. */
@@ -527,8 +550,9 @@ function renderMisi() {
   const jumlah = misi.filter(m => m.beres).length;
   const kata = aktif < 0 ? 'Semua misi beres. Terima kasih! 🎉'
     : aktif === 0 ? 'Mulai dari pre test dulu, ya!'
-    : aktif === 1 ? (tesSiap() ? 'Pre test beres! Sekarang cek data ruas Anda.' : 'Mulai dari cek data ruas Anda, ya!')
-    : aktif === 2 ? 'Data terkirim! Beri penilaian di survei kepuasan.'
+    : aktif === 1 ? (kirim ? 'Data terkirim. Tunggu V1 selesai memverifikasi, lalu survei dan post test terbuka.'
+      : tesSiap() ? 'Pre test beres! Sekarang cek data ruas Anda.' : 'Mulai dari cek data ruas Anda, ya!')
+    : aktif === 2 ? 'Data terverifikasi! Beri penilaian di survei kepuasan.'
     : 'Tinggal post test — semangat!';
   kotak.className = 'misi konf-muncul mt-7 p-5 md:p-6';
   kotak.innerHTML = `
@@ -578,7 +602,8 @@ window.TUTOR = {
     if (!b.tur) return setTimeout(() => { if (!T && diDashboard()) mulaiTur(); }, 600);
     const pre = preOk(), post = sudah('post');
     /* Ucapan "pre test beres" hanya bila pre test memang dikerjakan. */
-    if (sudah('pre') && !konfBeres() && !b.preOk) return ajakKonfirmasi();
+    if (sudah('pre') && !konfTerkirim() && !b.preOk) return ajakKonfirmasi();
+    if (pre && konfTerkirim() && !konfBeres() && !post && !b.kirimOk) return kabarTunggu();
     if (pre && konfBeres() && !SURV && !post && !b.konfOk) return ajakSurvei();
     if (pre && konfBeres() && SURV && !post && !b.survOk) return ajakPost();
     if (post && !b.postOk) return rayakan();
@@ -588,9 +613,9 @@ window.TUTOR = {
   async setelahTest(kind) {
     if (!pemda()) return;
     if (kind === 'pre') {
-      try { NKONF = await window.KONF.ringkasSaya(); } catch (e) {}
+      await bacaKonf();
       await bacaSurvei();
-      setTimeout(() => { if (!konfBeres()) ajakKonfirmasi(); else if (!SURV) ajakSurvei(); else ajakPost(); }, 1300);
+      setTimeout(() => { if (!konfTerkirim()) ajakKonfirmasi(); else if (!konfBeres()) kabarTunggu(); else if (!SURV) ajakSurvei(); else ajakPost(); }, 1300);
     } else if (kind === 'post') setTimeout(rayakan, 1300);
   },
 
@@ -598,8 +623,8 @@ window.TUTOR = {
   setelahKonfirmasi(n) {
     if (!pemda()) return;
     NKONF = n;
-    if (sudah('post') || !konfBeres()) return;
-    setTimeout(() => SURV ? ajakPost() : ajakSurvei(), 700);
+    if (sudah('post') || !konfTerkirim()) return;
+    setTimeout(() => !konfBeres() ? kabarTunggu() : SURV ? ajakPost() : ajakSurvei(), 700);
   },
 
   /** Dari menu Survei, begitu penilaian terkirim pertama kali. */
@@ -610,27 +635,31 @@ window.TUTOR = {
     setTimeout(ajakPost, 900);
   },
 
-  /** Survei boleh diisi bila pre test sudah selesai dan data ruas terkirim.
-      Mengembalikan '' bila terbuka, atau sebab terkuncinya: 'pre' / 'konf'. */
+  /** Survei dan post test terbuka bila pre test selesai dan semua ruas
+      diverifikasi V1. Mengembalikan '' bila terbuka, atau sebab terkuncinya:
+      'pre', 'konf' (belum semua terkirim), atau 'verif' (menunggu V1). */
   async kunciSurvei() {
     if (!pemda()) return '';
     if (!preOk()) return 'pre';
-    try { NKONF = await window.KONF.ringkasSaya(); } catch (e) {}
-    return konfBeres() ? '' : 'konf';
+    await bacaKonf();
+    return !konfTerkirim() ? 'konf' : !konfBeres() ? 'verif' : '';
   },
 
   /** Layar pengganti menu Survei selama misinya belum terbuka. */
   layarSurveiTerkunci(sebab) {
-    const pre = sebab === 'pre';
+    const pre = sebab === 'pre', tunggu = sebab === 'verif';
+    const kab = amanT((akun() || {}).kab || '');
+    const judul = pre ? 'Kerjakan pre test dulu, ya!' : tunggu ? 'Data Anda sedang diverifikasi V1' : 'Kirim konfirmasi data ruas dulu, ya!';
+    const progres = tunggu && adaKonf() ? ` Saat ini ${NKONF.verif} dari ${NKONF.total} ruas sudah terverifikasi.` : '';
     return `<div class="misi konf-muncul mx-auto max-w-[760px] p-6 md:p-9">
       <div class="flex flex-col items-center gap-6 text-center md:flex-row md:text-left">
         ${avatar('pikir', 150)}
         <div>
           <p class="text-[12px] font-bold uppercase tracking-[0.18em] text-orange-300">🔒 Misi 3 masih terkunci</p>
-          <h1 class="mt-2 text-[24px] font-semibold leading-tight md:text-[30px]">${pre ? 'Kerjakan pre test dulu, ya!' : 'Kirim konfirmasi data ruas dulu, ya!'}</h1>
-          <p class="mt-3 text-[14.5px] leading-[1.7] text-white/65">Survei kepuasan terbuka setelah pre test selesai dan semua data ruas ${amanT((akun() || {}).kab || '')} terkirim ke verifikator.</p>
+          <h1 class="mt-2 text-[24px] font-semibold leading-tight md:text-[30px]">${judul}</h1>
+          <p class="mt-3 text-[14.5px] leading-[1.7] text-white/65">Survei kepuasan dan post test terbuka setelah pre test selesai dan verifikator V1 memverifikasi semua data ruas ${kab}.${progres}</p>
           <div class="mt-6 flex flex-wrap justify-center gap-3 md:justify-start">
-            <button type="button" onclick="${pre ? "startQuiz('pre')" : "go('konfirmasi')"}" class="tutor-tombol tutor-tombol--utama">${pre ? 'Kerjakan pre test →' : 'Ke Konfirmasi Data →'}</button>
+            <button type="button" onclick="${pre ? "startQuiz('pre')" : "go('konfirmasi')"}" class="tutor-tombol tutor-tombol--utama">${pre ? 'Kerjakan pre test →' : tunggu ? 'Lihat status verifikasi →' : 'Ke Konfirmasi Data →'}</button>
             <button type="button" onclick="go('dashboard')" class="rounded-full border border-white/20 px-5 text-[13px] font-semibold text-white/80 hover:bg-white/10">Ke dashboard</button>
           </div>
         </div>

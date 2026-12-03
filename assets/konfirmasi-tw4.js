@@ -2287,11 +2287,12 @@ window.KONF = {
     catch (e) { console.error(e); gambarGalat(e); }
   },
 
-  /** Ringkasan untuk kartu di dashboard pemda. */
-  async ringkasSaya() {
+  /** Ringkasan untuk kartu di dashboard pemda. `paksa` membaca ulang dari
+      server, supaya verifikasi V1 yang baru masuk ikut terhitung. */
+  async ringkasSaya(paksa) {
     const k = kunciSaya();
     if (!DATA[k]) return null;
-    await muatDaerah(k);
+    await muatDaerah(k, paksa);
     tandaiNav();
     return hitungDaerah(k);
   },

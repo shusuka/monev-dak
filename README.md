@@ -14,6 +14,7 @@ Situs statis (HTML + Tailwind CDN + JS) dengan Firebase Firestore. Setelah mengu
 - Template berita acara: `python -I scripts/build-ba-tw4-template.py "<contoh 100%.docx>" "<contoh bermasalah.docx>"` bila contoh notulensi dari pusat berubah.
 - Tarikan eMon baru tanpa kertas kerja: argumen ketiga boleh dilewati, kolom kertas kerja diambil dari `assets/data-tw4.js` yang ada.
 - Notulis berita acara: notulis 1 adalah V1 daerah itu, notulis 2 Imam Syafiq. Tanda tangan di `assets/ttd/` (PNG transparan 600×300), dikenali dari nama notulis di `berita-acara-tw4.js`.
+- Urutan misi pemda: pre test, konfirmasi data, survei kepuasan, post test. Survei kepuasan dan post test baru terbuka setelah V1 memverifikasi semua ruas daerahnya (`assets/tutor.js`, `alasanKunciPost` di `index.html`).
 - Satu daerah satu akun pemda: pendaftaran ditolak bila daerahnya sudah punya akun. Panel admin punya tombol untuk menghapus seluruh akun berlebih.
 
 ## Fungsi server akun (`api/akun.mjs`)

@@ -2519,9 +2519,10 @@ async function renderDashboard() {
   $('#dashPfidLama').classList.toggle('hidden', !MENU_PFID_LAMA);
 
   const rp = hasilSaya('pre'), rq = hasilSaya('post');
-  /* Post test pemda menunggu survei kepuasan (misi ke-3) terisi. */
-  let surveiOk = true;
-  if (rp && !rq && !pfid() && window.SURVEI) surveiOk = !!(await window.SURVEI.sudahDiisi());
+  /* Post test pemda menunggu semua ruas diverifikasi V1 dan survei kepuasan
+     (misi ke-3) terisi. */
+  let kunciPost = rp ? '' : true;
+  if (rp && !rq && !pfid()) kunciPost = await alasanKunciPost();
   $('#kpiPre').textContent  = rp ? rp.nilai : '—';
   $('#kpiPost').textContent = rq ? rq.nilai : '—';
 
@@ -2581,7 +2582,7 @@ async function renderDashboard() {
         <span class="shrink-0 rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-black">Dinilai</span>
       </div>
       <div class="mt-5 grid grid-cols-2 gap-3">${TES_SIAP
-        ? kartu(rp, 'pre', false) + kartu(rq, 'post', !rp || (!surveiOk && 'Isi survei kepuasan lebih dahulu'))
+        ? kartu(rp, 'pre', false) + kartu(rq, 'post', rq ? false : kunciPost)
         : kartu(rp, 'pre', 'Soal TW IV sedang disiapkan') + kartu(rq, 'post', 'Soal TW IV sedang disiapkan')}</div>
       ${d !== null ? `<div class="mt-4 flex items-center gap-2 rounded-2xl bg-white/[.06] px-4 py-3">
         <span class="text-[12px] text-white/60">Peningkatan</span>
@@ -2640,7 +2641,7 @@ async function renderKartuKonfirmasi() {
   kotak.classList.add('hidden');
   if (!ME || pfid() || !window.KONF) { if (window.TUTOR) window.TUTOR.diDashboard(null); return; }
   let n = null;
-  try { n = await window.KONF.ringkasSaya(); } catch (e) { console.warn('[MonevDAK] status konfirmasi tak terbaca:', e); }
+  try { n = await window.KONF.ringkasSaya(true); } catch (e) { console.warn('[MonevDAK] status konfirmasi tak terbaca:', e); }
   if (!n || !ME || pfid()) { if (window.TUTOR) window.TUTOR.diDashboard(n); return; }
 
   /* Konfirmasi data baru terbuka setelah pre test TW IV dikerjakan. */
@@ -2673,8 +2674,9 @@ async function renderKartuKonfirmasi() {
           <span class="flex h-1.5 w-1.5 rounded-full ${selesai ? 'bg-emerald-400' : n.kembali ? 'bg-rose-400' : 'bg-amber-400'}"></span>Konfirmasi data · Triwulan IV
         </p>
         <h3 class="mt-2 text-[18px] font-semibold leading-snug text-white">${judul}</h3>
-        <p class="mt-1.5 max-w-[560px] text-[13px] leading-[1.6] text-teal-50/70">
-          Angka progres fisik, keuangan, kontrak, dan PHO tiap ruas diambil dari eMonitoring. Tandai yang sesuai, perbarui yang sudah berubah, centang foto 0%, 50%, dan 100%, lalu kirim ke verifikator.
+        <p class="mt-1.5 max-w-[560px] text-[13px] leading-[1.6] text-teal-50/70">${selesai && n.verif < n.total
+          ? `${n.verif} dari ${n.total} ruas sudah diverifikasi V1. Survei kepuasan dan post test terbuka setelah semua ruas terverifikasi.`
+          : 'Angka progres fisik, keuangan, kontrak, dan PHO tiap ruas diambil dari eMonitoring. Tandai yang sesuai, perbarui yang sudah berubah, centang foto 0%, 50%, dan 100%, lalu kirim ke verifikator.'}
         </p>
       </div>
       <div class="flex items-center gap-4">
@@ -2745,15 +2747,26 @@ function buatSesi() {
   return shuffle(BANK).slice(0, ATURAN.jumlahSoal).map(s => ({ id: s.id, ord: shuffle([0, 1, 2, 3]) }));
 }
 
+/** Sebab post test pemda masih terkunci, atau '' bila sudah terbuka. */
+async function alasanKunciPost() {
+  if (pfid()) return '';
+  if (!hasilSaya('pre')) return 'Selesaikan pre test lebih dahulu';
+  const k = window.TUTOR && window.TUTOR.kunciSurvei ? await window.TUTOR.kunciSurvei() : '';
+  if (k === 'konf') return 'Kirim konfirmasi data ruas lebih dahulu';
+  if (k === 'verif') return 'Menunggu V1 memverifikasi semua ruas';
+  if (window.SURVEI && !(await window.SURVEI.sudahDiisi())) return 'Isi survei kepuasan lebih dahulu';
+  return '';
+}
+
 async function startQuiz(kind) {
   if (hasilSaya(kind)) { toast('Sesi ini sudah pernah Anda selesaikan.'); return; }
   // post test terkunci sampai pre test selesai
   if (kind === 'post' && !hasilSaya('pre')) { toast('Post test terbuka setelah pre test selesai.'); return; }
-  /* Urutan TW IV: pre test → konfirmasi data → survei kepuasan → post test. */
-  if (kind === 'post' && !pfid() && window.SURVEI && !(await window.SURVEI.sudahDiisi())) {
-    toast('Post test terbuka setelah survei kepuasan diisi.');
-    go('survei');
-    return;
+  /* Urutan TW IV: pre test → konfirmasi data (diverifikasi V1) → survei
+     kepuasan → post test. */
+  if (kind === 'post' && !pfid()) {
+    const alasan = await alasanKunciPost();
+    if (alasan) { toast('Post test terkunci: ' + alasan.charAt(0).toLowerCase() + alasan.slice(1) + '.'); go(/survei/.test(alasan) ? 'survei' : 'dashboard'); return; }
   }
   if (BANK.length < ATURAN.jumlahSoal) { toast('Bank soal kurang dari ' + ATURAN.jumlahSoal + ' soal.'); return; }
 
