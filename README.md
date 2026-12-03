@@ -16,7 +16,7 @@ Situs statis (HTML + Tailwind CDN + JS) dengan Firebase Firestore. Setelah mengu
 - Notulis berita acara: notulis 1 adalah V1 daerah itu, notulis 2 Imam Syafiq. Tanda tangan di `assets/ttd/` (PNG transparan 600×300), dikenali dari nama notulis di `berita-acara-tw4.js`.
 - Satu daerah satu akun pemda: pendaftaran ditolak bila daerahnya sudah punya akun. Panel admin punya tombol untuk menghapus seluruh akun berlebih.
 
-## Fungsi server akun (`api/akun.js`)
+## Fungsi server akun (`api/akun.mjs`)
 
 Peramban tidak bisa mengganti kata sandi atau menghapus akun orang lain, jadi dua hal itu lewat Firebase Admin SDK di Vercel:
 

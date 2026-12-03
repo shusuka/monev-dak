@@ -17,9 +17,9 @@
    Vercel sebagai variabel lingkungan FIREBASE_SERVICE_ACCOUNT, lalu deploy
    ulang. Lihat README.
    ═══════════════════════════════════════════════════════════════════════ */
-const { initializeApp, cert, getApps } = require('firebase-admin/app');
-const { getAuth } = require('firebase-admin/auth');
-const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+import { initializeApp, cert, getApps } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 
 /* Sama dengan adminEmail() di firestore.rules. ADMIN_EMAILS (dipisah koma)
    menggantinya bila diisi di Vercel. */
@@ -42,7 +42,7 @@ const akunPfid = (email, nama) => {
   return String(email || '').toLowerCase().endsWith('@' + DOMAIN_PFID) || /jalan/.test(id) || /jalan/i.test(String(nama || ''));
 };
 
-module.exports = async (req, res) => {
+export default async function handler(req, res) {
   if (req.method !== 'POST') return balas(res, 405, { pesan: 'Pakai POST.' });
   const a = app();
   if (!a) return balas(res, 503, { kode: 'belum-dipasang', pesan: 'FIREBASE_SERVICE_ACCOUNT belum diisi di Vercel.' });
@@ -86,4 +86,4 @@ module.exports = async (req, res) => {
   }
 
   return balas(res, 400, { pesan: 'Aksi tidak dikenal.' });
-};
+}

@@ -1295,7 +1295,7 @@ const hasilId   = (pid, tw, kind) => `${pid}__tw${tw}__${kind}`;
    ═══════════════════════════════════════════════════════════════ */
 const LOCAL_KEY = 'monevdak.lokal.v1';
 
-/** Tindakan admin atas akun Authentication lewat api/akun.js (Admin SDK).
+/** Tindakan admin atas akun Authentication lewat api/akun.mjs (Admin SDK).
     Melempar galat ber-`kode` 'belum-dipasang' bila fungsinya belum disetel. */
 async function panggilApiAkun(isi) {
   if (store.mode !== 'firebase' || !store.auth || !store.auth.currentUser) {
@@ -1586,7 +1586,7 @@ const store = {
         catch (e) { console.warn('[MonevDAK] nama di daftar masuk tak terhapus:', e); }
       }
       await deleteDoc(ref);
-      /* Akun Authentication hanya bisa dihapus Admin SDK (api/akun.js). Bila
+      /* Akun Authentication hanya bisa dihapus Admin SDK (api/akun.mjs). Bila
          fungsinya belum dipasang, cukup dokumennya yang hilang. */
       try { await panggilApiAkun({ aksi: 'hapus', uid: pid }); }
       catch (e) { console.warn('[MonevDAK] akun masuk tak terhapus:', e.message || e); }

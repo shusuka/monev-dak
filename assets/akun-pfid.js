@@ -3,7 +3,7 @@
 
    Kata sandi di Firebase tersimpan teracak, jadi tidak bisa dilihat siapa
    pun. Bila petugas lupa, admin memberi kata sandi SEMENTARA dari panel ini
-   (lewat api/akun.js). Petugas masuk dengan sandi itu, lalu aplikasi
+   (lewat api/akun.mjs). Petugas masuk dengan sandi itu, lalu aplikasi
    memintanya membuat sandi baru sebelum bisa bekerja.
 
    Panel admin juga menunjukkan dua hal yang membuat login V1 "berbeda":
