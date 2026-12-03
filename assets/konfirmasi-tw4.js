@@ -60,6 +60,15 @@ const FOTO = [
   { label: 'Foto 100%', ket: 'pekerjaan selesai' }
 ];
 const KES = ['Ruas dalam RK', 'DED', 'Jenis penanganan', 'Target penanganan', 'Bahu', 'Marka'];
+/* Penyebab kendala yang dipilih pemda, paling banyak dua. */
+const PENYEBAB = [
+  'Keterlambatan proses lelang', 'Keterlambatan penetapan anggaran', 'Keterlambatan material',
+  'Keterlambatan mobilisasi alat berat', 'Kekurangan tenaga kerja', 'Perubahan desain',
+  'Gangguan utilitas', 'Keadaan darurat bencana alam', 'Keadaan darurat konflik masyarakat'
+];
+const MAKS_PENYEBAB = 2;
+/* Kelengkapan eMon yang tidak dihitung pada progres verifikasi. */
+const LK_TANPA_POIN = ['Justifikasi teknis'];
 
 const STATUS = {
   belum:   { label: 'Belum diperiksa',          rgb: '148 163 184' },
@@ -445,7 +454,7 @@ function salinanKerja(kunci, r) {
   const lk = (j && Array.isArray(j.lk) && j.lk.length === LK.length ? j.lk : r.lk).map(x => x ? 1 : 0);
   /* Foto sengaja tanpa isian awal: pemda harus memilih ada/belum sendiri. */
   const foto = j && Array.isArray(j.foto) && j.foto.length === FOTO.length ? j.foto.slice() : FOTO.map(() => null);
-  EDIT[r.id] = { f, lk, foto, kendala: (j && j.kendala) || '', galat: {}, dariCadangan: !!pakaiCad };
+  EDIT[r.id] = { f, lk, foto, kendala: (j && j.kendala) || '', penyebab: penyebabPemda(j), galat: {}, dariCadangan: !!pakaiCad };
   return EDIT[r.id];
 }
 
@@ -530,7 +539,7 @@ function barMini(label, nilai, warna) {
   </div>`;
 }
 
-function kepalaKartu(kunci, r, st, buka, fungsi, i) {
+function kepalaKartu(kunci, r, st, buka, fungsi, i, skor) {
   const j = jawabanPemda(kunci, r.id);
   const fisik = j && j.f && j.f.fisik && j.f.fisik.s === 'ubah' && j.f.fisik.v != null && j.f.fisik.ok !== false ? j.f.fisik.v : r.e.fisik;
   const keu = j && j.f && j.f.keu && j.f.keu.s === 'ubah' && j.f.keu.v != null && j.f.keu.ok !== false ? j.f.keu.v : r.e.keu;
@@ -543,9 +552,10 @@ function kepalaKartu(kunci, r, st, buka, fungsi, i) {
       <h3 class="mt-1 text-[17px] font-semibold leading-snug">${aman(r.nama)}</h3>
       <p class="mt-1 text-[12.5px] text-white/50">${r.vol != null ? aman(String(r.vol).replace('.', ',')) + ' ' + aman(r.sat || '') + ' · ' : ''}Pagu ${fmtRp(r.pagu)}</p>
     </div>
-    <div class="flex min-w-[240px] flex-[1.4] gap-4">
+    <div class="flex ${skor ? 'min-w-[340px] flex-[2]' : 'min-w-[240px] flex-[1.4]'} flex-wrap gap-4">
       ${barMini('Fisik', fisik, 'rgb(45 212 191)')}
       ${barMini('Keuangan', keu, 'rgb(129 140 248)')}
+      ${skor ? barMini('Progres verifikasi', skor.persen, 'rgb(251 191 36)') : ''}
     </div>
     <div class="flex items-center gap-3">
       ${chip(st)}
@@ -681,9 +691,18 @@ function isiPemda(kunci, r, st) {
     <div class="mt-1 divide-y divide-white/[.07]">${baris}</div>
 
     <div class="mt-5">
-      <label for="konf-kendala-${id}" class="text-[13.5px] font-medium">Kendala atau permasalahan <span class="font-normal text-white/40">(bila ada)</span></label>
-      <textarea id="konf-kendala-${id}" rows="3" oninput="KONF.kendala('${id}',this.value)" placeholder="Mis. cuaca, keterlambatan material, addendum kontrak"
-        class="konf-input mt-2 w-full resize-y leading-[1.6]">${aman(w.kendala)}</textarea>
+      <p id="konf-sebab-judul-${id}" class="text-[13.5px] font-medium">Kendala atau permasalahan <span class="font-normal text-white/40">(bila ada)</span></p>
+      <p class="mt-0.5 text-[12px] leading-[1.6] text-white/50">Pilih penyebabnya, paling banyak ${MAKS_PENYEBAB}. ${w.penyebab.length
+        ? `<span class="text-white/70">${w.penyebab.length} dari ${MAKS_PENYEBAB} dipilih.</span>` : ''}</p>
+      <div class="mt-2.5 flex flex-wrap gap-2" role="group" aria-labelledby="konf-sebab-judul-${id}">${PENYEBAB.map((p, i) => {
+        const on = w.penyebab.includes(p);
+        const penuh = !on && w.penyebab.length >= MAKS_PENYEBAB;
+        return `<button type="button" aria-pressed="${on}" ${penuh ? 'disabled' : ''} onclick="KONF.penyebab('${id}',${i})"
+          class="konf-sebab ${on ? 'konf-sebab--on' : ''}">${on ? IKON_CENTANG : ''}${aman(p)}</button>`;
+      }).join('')}</div>
+      <label for="konf-kendala-${id}" class="mt-3 block text-[12.5px] text-white/60">Uraian kendala</label>
+      <textarea id="konf-kendala-${id}" rows="3" oninput="KONF.kendala('${id}',this.value)" placeholder="Mis. aspal terlambat datang tiga minggu karena stok di pemasok habis"
+        class="konf-input mt-1.5 w-full resize-y leading-[1.6]">${aman(w.kendala)}</textarea>
     </div>
 
     <div class="mt-5">
@@ -761,6 +780,45 @@ function isiTerkunci(kunci, r) {
 
 /** Kelengkapan eMon versi pemda bila sudah diverifikasinya, selain itu catatan eMon. */
 const lkAkhir = (j, r) => (j && Array.isArray(j.lk) && j.lk.length === LK.length ? j.lk : r.lk).map(x => x ? 1 : 0);
+
+/** Penyebab yang dipilih pemda, sudah disaring dari daftar baku. */
+const penyebabPemda = j => (j && Array.isArray(j.penyebab) ? j.penyebab : []).filter(p => PENYEBAB.includes(p));
+
+/** Kendala pemda dalam satu kalimat: penyebab terpilih, lalu uraiannya. */
+function teksKendala(j) {
+  const sebab = penyebabPemda(j).join('; ');
+  const urai = String((j && j.kendala) || '').trim();
+  return sebab && urai ? sebab + '. ' + urai : (sebab || urai);
+}
+
+/* ── progres verifikasi V1 per ruas ─────────────────────────────────
+   Satu poin untuk tiap isian yang sudah memenuhi:
+     angka   fisik 100%, keuangan 100%, sudah PHO                 (3)
+     foto    tiap tahap yang dicocokkan V1 "Sesuai"              (3)
+     eMon    tiap kelengkapan yang lengkap, kecuali justifikasi  (6)
+     item    tiap kesesuaian item "Sesuai"                       (6)
+   Isian V1 yang belum disimpan ikut dihitung supaya bar bergerak saat diklik. */
+const nilaiPemda = (j, r, k) => {
+  const a = j && j.f && j.f[k];
+  return a && a.s === 'ubah' && a.v != null && a.ok !== false ? Number(a.v) : Number(r.e[k]);
+};
+function skorRuas(kunci, r) {
+  const j = jawabanPemda(kunci, r.id);
+  const p = PUTUS[r.id] || putusanPusat(kunci, r.id);
+  const kes = (p && Array.isArray(p.kes) ? p.kes : kesAwal(kunci, r));
+  const foto = (p && Array.isArray(p.foto)) ? p.foto : [];
+  const pho = j && j.f && j.f.pho && j.f.pho.s ? j.f.pho.s === 'sudah' : !!r.e.pho;
+  const lk = lkAkhir(j, r);
+  const kelompok = [
+    { label: 'Angka', isi: [nilaiPemda(j, r, 'fisik') >= 100, nilaiPemda(j, r, 'keu') >= 100, pho] },
+    { label: 'Foto', isi: FOTO.map((_, i) => foto[i] === 'S') },
+    { label: 'Kelengkapan', isi: LK.map((t, i) => LK_TANPA_POIN.includes(t) ? null : !!lk[i]).filter(x => x !== null) },
+    { label: 'Item', isi: KES.map((_, i) => kes[i] === 'S') }
+  ].map(g => ({ label: g.label, dapat: g.isi.filter(Boolean).length, dari: g.isi.length }));
+  const dapat = kelompok.reduce((s, g) => s + g.dapat, 0);
+  const dari = kelompok.reduce((s, g) => s + g.dari, 0);
+  return { dapat, dari, persen: dari ? Math.round(dapat / dari * 100) : 0, kelompok };
+}
 
 /** Kesesuaian item awal: hasil verifikasi TW III ruas yang sama, bila ada. */
 function kesAwal(kunci, r) {
@@ -888,6 +946,19 @@ function kendala(id, nilai) {
   salinanKerja(kunci, r).kendala = nilai;
 }
 
+/** Pilih atau lepas satu penyebab kendala; lebih dari dua ditolak. */
+function penyebab(id, i) {
+  const kunci = kunciSaya(), r = DATA[kunci].ruas.find(x => x.id === id);
+  const w = salinanKerja(kunci, r);
+  const p = PENYEBAB[i];
+  if (!p) return;
+  if (w.penyebab.includes(p)) w.penyebab = w.penyebab.filter(x => x !== p);
+  else if (w.penyebab.length < MAKS_PENYEBAB) w.penyebab = [...w.penyebab, p];
+  const kartu = gambarUlangKartu(id);
+  const tombol = kartu && kartu.querySelectorAll('.konf-sebab')[i];
+  if (tombol) tombol.focus();
+}
+
 function semuaSesuai(id) {
   const kunci = kunciSaya(), r = DATA[kunci].ruas.find(x => x.id === id);
   const w = salinanKerja(kunci, r);
@@ -953,7 +1024,7 @@ async function simpan(id, kirim, senyap) {
   });
   const lama = jawabanPemda(kunci, id);
   const isiBaru = {
-    f, lk: w.lk.slice(), foto: w.foto.slice(), kendala: w.kendala.trim(),
+    f, lk: w.lk.slice(), foto: w.foto.slice(), kendala: w.kendala.trim(), penyebab: w.penyebab.slice(),
     status: kirim ? 'dikirim' : (lama && lama.status === 'dikirim' ? 'dikirim' : 'draf'),
     dikirimAt: kirim ? Date.now() : ((lama && lama.dikirimAt) || null),
     diubahAt: Date.now()
@@ -1141,7 +1212,7 @@ function renderPusat() {
       ? `<span class="konf-segbar" style="flex:${n[st]};background:rgb(${STATUS[st].rgb} / ${st === 'belum' ? '.25' : '.85'})" title="${STATUS[st].label}: ${n[st]}"></span>` : '').join('') : '';
 
   WADAH.innerHTML = `
-    ${MODE_ADMIN ? panelTugasAdmin() : `<p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">Verifikator V1 · Triwulan IV</p>
+    ${MODE_ADMIN ? panelTugasAdmin() + '<div id="akunPfidPanel" class="mt-4"></div>' : `<p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">Verifikator V1 · Triwulan IV</p>
     <h1 class="konf-muncul mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[40px]" style="animation-delay:.05s">Daerah yang Anda verifikasi</h1>`}
     <p class="konf-muncul mt-3 max-w-[720px] text-[14.5px] leading-[1.7] text-white/60" style="animation-delay:.08s">
       Pemda memeriksa angka eMonitoring per ${TGL_EMON} untuk tiap ruasnya. Tinjau kirimannya, cocokkan foto 0%, 50%, dan 100% dengan eMon,
@@ -1219,6 +1290,8 @@ function renderPusat() {
       }).join('')
       : '<p class="glass rounded-3xl px-6 py-10 text-center text-[14px] text-white/55">Tidak ada daerah yang cocok dengan saringan.</p>'}
     </div>`;
+  /* Admin: daftar akun petugas PFID, dengan sandi sementara (assets/akun-pfid.js). */
+  if (MODE_ADMIN && window.AKUN) window.AKUN.isiPanel(el('#akunPfidPanel'), SEMUA_TUGAS || []);
 }
 
 function renderDetailPusat() {
@@ -1327,7 +1400,7 @@ function kartuPusat(kunci, r, i) {
   const st = statusRuas(kunci, r.id);
   const buka = BUKA.has(r.id);
   return `<article id="konf-${aman(r.id)}" ${atributKartu(kunci, st, i, 0.1)}>
-    ${kepalaKartu(kunci, r, st, buka, `KONF.buka('${aman(r.id)}')`, i)}
+    ${kepalaKartu(kunci, r, st, buka, `KONF.buka('${aman(r.id)}')`, i, skorRuas(kunci, r))}
     ${buka ? `<div class="konf-isi border-t border-white/10 px-5 pb-6 pt-5 md:px-6">${isiPusat(kunci, r, st)}</div>` : ''}
   </article>`;
 }
@@ -1379,7 +1452,14 @@ function isiPusat(kunci, r, st) {
       </div>
     </div>`).join('');
 
+  const sk = skorRuas(kunci, r);
   return `
+    <div class="mb-5 rounded-2xl bg-amber-400/[.06] px-4 py-3 ring-1 ring-amber-300/20">
+      <p class="text-[13px] text-white/80"><span class="font-semibold tabular-nums text-amber-200">${sk.persen}%</span>
+        progres verifikasi · ${sk.dapat} dari ${sk.dari} poin</p>
+      <p class="mt-1 text-[12px] leading-[1.6] text-white/50">${sk.kelompok.map(g => `${g.label} ${g.dapat}/${g.dari}`).join(' · ')}.
+        Poin dihitung dari fisik dan keuangan 100%, sudah PHO, foto dan item yang Sesuai, serta kelengkapan eMon yang lengkap (justifikasi teknis tidak dihitung).</p>
+    </div>
     <div class="grid gap-6 lg:grid-cols-[1.15fr,1fr]">
       <div>
         <p class="text-[12px] font-semibold uppercase tracking-[0.14em] text-white/45">Jawaban pemda${j && j.oleh && j.oleh.nama ? ' · ' + aman(j.oleh.nama) : ''}</p>
@@ -1390,7 +1470,9 @@ function isiPusat(kunci, r, st) {
         </table>
         <div class="mt-4 rounded-2xl bg-white/[.035] px-4 py-3">
           <p class="text-[11.5px] text-white/45">Kendala dari pemda</p>
-          <p class="mt-1 text-[13.5px] leading-[1.6] ${j && j.kendala ? 'text-white/85' : 'text-white/35'}">${j && j.kendala ? aman(j.kendala) : 'Tidak ada'}</p>
+          ${penyebabPemda(j).length ? `<div class="mt-1.5 flex flex-wrap gap-1.5">${penyebabPemda(j).map(p =>
+            `<span class="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[11.5px] text-amber-100 ring-1 ring-amber-300/30">${aman(p)}</span>`).join('')}</div>` : ''}
+          <p class="mt-1 text-[13.5px] leading-[1.6] ${teksKendala(j) ? 'text-white/85' : 'text-white/35'}">${j && j.kendala ? aman(j.kendala) : penyebabPemda(j).length ? '<span class="text-white/40">Tanpa uraian</span>' : 'Tidak ada'}</p>
         </div>
         <p class="mt-4 text-[11.5px] text-white/45">Foto kegiatan: cocokkan jawaban pemda dengan eMon</p>
         <div class="mt-1.5 grid gap-2">${FOTO.map((f, i) => {
@@ -1824,7 +1906,7 @@ async function unduh() {
       akhir('fisik') ?? '', akhir('keu') ?? '', akhir('kontrak') ?? '', akhir('real') ?? '', pho,
       ...lk.map(lengkap), ...foto.map(lengkap),
       ...kes.map(x => x === 'S' ? 'Sesuai' : x === 'T' ? 'Tidak Sesuai' : ''),
-      j.kendala || '', p.tl || ''
+      teksKendala(j), p.tl || ''
     ];
     const gaya = c => [7, 8, 12, 13].includes(c) ? 6 : [5, 10, 11].includes(c) ? 7 : (c === 6 || (c >= 14 && c <= 30)) ? 8 : 5;
     baris.push({ r: n, sel: nilai.map((v, c) => kkSel(H(c) + n, v, gaya(c))) });
@@ -1994,6 +2076,21 @@ window.KONF = {
     };
   },
 
+  /** V1 yang ditugaskan di daerah ini: { nama, email }, atau null. */
+  v1Daerah(kunci) {
+    const cocok = t => t && Array.isArray(t.daerah) && t.daerah.includes(kunci);
+    const lain = (SEMUA_TUGAS || []).find(cocok);
+    if (lain) return { nama: lain.nama || '', email: lain.email || '' };
+    if (cocok(TUGAS)) { const m = akunSaya(); return { nama: TUGAS.nama || '', email: (m && m.email) || '' }; }
+    return null;
+  },
+  teksKendala,
+  /** Kesesuaian item yang tampil di halaman V1: hasil verifikasi, atau isian awal TW III. */
+  kesAkhir(kunci, r) {
+    const p = putusanPusat(kunci, r.id);
+    return p && Array.isArray(p.kes) ? p.kes.slice() : kesAwal(kunci, r);
+  },
+
   /** Menu aplikasi: pemda melihat daerahnya, petugas PFID melihat semua. */
   async render() {
     MODE_ADMIN = false;
@@ -2052,7 +2149,7 @@ window.KONF = {
     if (BUKA.has(id)) BUKA.delete(id); else BUKA.add(id);
     gambarUlangKartu(id, true);
   },
-  pilih, isi, ketik, terapkan, ubahLagi, lk, foto, kendala, semuaSesuai, simpan, ulangRuas, ulangSemua, hapusDataDaerah,
+  pilih, isi, ketik, terapkan, ubahLagi, lk, foto, kendala, penyebab, semuaSesuai, simpan, ulangRuas, ulangSemua, hapusDataDaerah,
   simpanBalai, ubahTugas, hapusTugas,
   ketikBalai(k, v) { if (PILIH) salinanBalai(PILIH)[k] = v; },
   cekFoto(id, i, v) {

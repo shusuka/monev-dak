@@ -218,22 +218,44 @@ async function ambilTw2(kunci) {
   };
 }
 
-/* ── notulis: pasangan yang sama dengan TW II ─────────────────────── */
-const pasanganNotulis = () => (window.BA && window.BA.PASANGAN_NOTULIS) || [];
-const hurufSaja = s => String(s || '').toLowerCase().replace(/jalan/g, '').replace(/[^a-z]/g, '');
+/* ── notulis ───────────────────────────────────────────────────────
+   Notulis 1 adalah verifikator V1 daerah itu, notulis 2 selalu Imam Syafiq.
+   Nama V1 diambil dari penugasannya (nama tampilan, mis. "Sinta") atau dari
+   akunnya ("sintajalan"), lalu dilengkapi menjadi nama lengkap lewat kata
+   kunci yang sama dengan tanda tangannya. */
+const NOTULIS_2 = 'Imam Syafiq .M';
+const VERSI_NOTULIS = 2;   // draf lama (pasangan notulis TW II) diganti sekali
+const NAMA_LENGKAP = {
+  yolanda: 'Brigitta Yolanda', sinta: 'Sinta Nur Indah', akram: 'Akram Yonda Putra',
+  robby: 'Robby Hidayat', yusrel: 'Yusrel Ikhsan Wibawa', dyah: 'Dyah Nurnaningtyas',
+  frandi: 'Frandi Sahabat', yusuf: 'Amiruddin Yusuf', imam: NOTULIS_2
+};
 
 /** Nama akun petugas (mis. "amiruddinyusufjalan") bukan nama notulis. */
 const namaAkun = s => /^[a-z0-9_.]*jalan[a-z0-9_.]*$/i.test(String(s || '').trim());
 
-/** Pasangan notulis bawaan: dari BA TW II daerah itu, atau pasangan yang
-    memuat nama petugas yang sedang masuk. */
-function notulisBawaan(tw2) {
-  if (tw2 && tw2.notulis1) return [tw2.notulis1, tw2.notulis2 || ''];
-  const m = akunSaya();
-  const saya = hurufSaja(m && m.nama) || hurufSaja(m && m.email && m.email.split('@')[0]);
-  const p = saya && pasanganNotulis().find(pr => pr.some(n => hurufSaja(n) === saya));
-  return p ? p.slice() : ['', ''];
+/** Kunci tanda tangan dari sebuah nama, mis. "Roby" → "robby". */
+function kunciTtd(nama) {
+  const n = String(nama || '').toLowerCase().replace(/jalan/g, ' ');
+  const c = n.trim() && TTD.find(([re]) => re.test(n));
+  return c ? c[1] : '';
 }
+
+/** Notulis 1 bawaan: V1 yang ditugaskan di daerah ini, atau petugas yang
+    sedang masuk bila penugasannya tidak terbaca. */
+function namaV1(kunci) {
+  const v = window.KONF.v1Daerah ? window.KONF.v1Daerah(kunci) : null;
+  const m = akunSaya();
+  const calon = [v && v.nama, v && v.email && v.email.split('@')[0], m && m.nama, m && m.email && m.email.split('@')[0]];
+  for (const c of calon) {
+    const k = kunciTtd(c);
+    if (k && k !== 'imam') return NAMA_LENGKAP[k];
+  }
+  const ada = calon.find(c => c && !namaAkun(c));
+  return ada ? String(ada).trim() : '';
+}
+
+const notulisBawaan = kunci => [namaV1(kunci), NOTULIS_2];
 
 /** Salin informasi umum (dan rencana output) BA TW II ke salinan kerja.
     `timpa` = isian TW II menggantikan isi kotak; tanpanya hanya kotak kosong.
@@ -312,7 +334,7 @@ function selaraskanBalai(kunci, w) {
 function drafBaru(kunci, tw2, catatSumber) {
   const h = hitung(kunci);
   const banyak = h.ruas.length > 1;
-  const [notulis1, notulis2] = notulisBawaan(tw2);
+  const [notulis1, notulis2] = notulisBawaan(kunci);
 
   const umum = h.ruas.map(({ r }) => {
     const o = { id: r.id, nama: r.nama };
@@ -321,15 +343,15 @@ function drafBaru(kunci, tw2, catatSumber) {
   });
 
   const masalah = h.ruas
-    .filter(x => (x.j && x.j.kendala) || (x.p && x.p.tl))
+    .filter(x => window.KONF.teksKendala(x.j) || (x.p && x.p.tl))
     .map(x => ({
-      masalah: (banyak ? x.r.nama + ': ' : '') + ((x.j && x.j.kendala) || ''),
+      masalah: (banyak ? x.r.nama + ': ' : '') + window.KONF.teksKendala(x.j),
       tl: (x.p && x.p.tl) || '', status: '', alasan: ''
     }));
 
   const w = {
     tanggalIso: isoHariIni(),
-    notulis1, notulis2,
+    notulis1, notulis2, notulisVersi: VERSI_NOTULIS,
     progres: h.ruas.map(({ r }) => {
       const vol = r.vol != null ? angka(r.vol) + (r.sat ? ' ' + r.sat : '') : '';
       return { id: r.id, input: vol, output: '' };
@@ -358,14 +380,16 @@ function drafBaru(kunci, tw2, catatSumber) {
 function drafDari(kunci, dok) {
   const baru = drafBaru(kunci, null);
   const byId = (arr, id) => (arr || []).find(x => x.id === id);
+  /* Draf lama berisi pasangan notulis TW II; selama belum terbit, diganti
+     V1 daerah ini dan Imam Syafiq. Yang sudah terbit dibiarkan apa adanya. */
+  const notulisLama = dok.status !== 'terbit' && (dok.notulisVersi || 0) < VERSI_NOTULIS;
   return {
     ...baru, ...JSON.parse(JSON.stringify(dok)),
     progres: baru.progres.map(x => ({ ...x, ...(byId(dok.progres, x.id) || {}) })),
     umum: baru.umum.map(x => ({ ...x, ...(byId(dok.umum, x.id) || {}) })),
     keterangan: { ...baru.keterangan, ...(dok.keterangan || {}) },
-    /* Draf lama sempat menyimpan nama akun ("amiruddinyusufjalan") sebagai
-       notulis; diganti pasangan notulis yang benar. */
-    ...(namaAkun(dok.notulis1) ? { notulis1: baru.notulis1, notulis2: baru.notulis2 } : {})
+    ...(notulisLama || namaAkun(dok.notulis1)
+      ? { notulis1: baru.notulis1 || dok.notulis1 || '', notulis2: baru.notulis2, notulisVersi: VERSI_NOTULIS } : {})
   };
 }
 
@@ -396,10 +420,12 @@ function dataDokumen(kunci, w) {
       return { ...x, nama: a.r.nama, fisik: a.fisik, keu: a.keu };
     }),
     umum: w.umum.filter(x => per(x.id)).map(x => ({ ...x, nama: per(x.id).r.nama })),
+    /* Kesesuaian sama dengan isian "Kesesuaian item" di halaman verifikasi
+       V1: hasil verifikasinya, atau isian awal dari verifikasi TW III. */
     kesimpulan: h.ruas.map(a => ({
       id: a.r.id, nama: a.r.nama,
       kes: KES.map((_, i) => {
-        const v = a.p && a.p.kes ? a.p.kes[i] : '';
+        const v = window.KONF.kesAkhir(kunci, a.r)[i] || '';
         return v === 'S' ? 'Sesuai' : v === 'T' ? 'Tidak Sesuai' : '-';
       }),
       ket: (w.keterangan[a.r.id] || []).slice()
@@ -439,10 +465,11 @@ function isiTemplate(x) {
 /* ═══════════════════════════════════════════════════════════════
    5. BERKAS WORD
    ═══════════════════════════════════════════════════════════════ */
-/* Tanda tangan notulis (verifikator 1) di assets/ttd/. Nama dicocokkan dari
-   kata yang khas, karena notulis boleh diketik bebas ("Brigitta Yolanda",
-   "Yolanda", "Robby Hidayat", "Roby"). Yusrel dicek sebelum Yusuf. */
+/* Tanda tangan notulis di assets/ttd/. Nama dicocokkan dari kata yang khas,
+   karena notulis boleh diketik bebas ("Brigitta Yolanda", "Yolanda", "Robby
+   Hidayat", "Roby"). Yusrel dicek sebelum Yusuf. */
 const TTD = [
+  [/imam|syafiq/, 'imam'],
   [/yolanda|brigitta/, 'yolanda'],
   [/sinta/, 'sinta'],
   [/akram/, 'akram'],
@@ -453,9 +480,8 @@ const TTD = [
   [/amiruddin|yusuf/, 'yusuf']
 ];
 function berkasTtd(nama) {
-  const n = String(nama || '').toLowerCase();
-  const c = n && TTD.find(([re]) => re.test(n));
-  return c ? 'assets/ttd/' + c[1] + '.png' : '';
+  const k = kunciTtd(nama);
+  return k ? 'assets/ttd/' + k + '.png' : '';
 }
 
 async function susunBlob(x) {
@@ -698,16 +724,12 @@ function renderEditor() {
     ${!terkunci && SUMBER[kunci] ? `<p class="mt-4 max-w-[720px] text-[13px] leading-[1.6] text-white/60">${aman(SUMBER[kunci])}</p>` : ''}
 
     <section class="glass mt-8 rounded-3xl p-5 md:p-6">
-      ${judulBagian('Informasi rapat', 'Tempat tercetak tetap: Online melalui Zoom Meeting.')}
-      ${terkunci ? '' : `<label class="mt-4 block max-w-[420px] text-[12.5px] text-white/70">Pasangan notulis
-        <select onchange="BA4.pilihPasangan(this.value)" class="konf-input mt-1 w-full min-h-[44px] text-[13px] [&>option]:bg-ink">
-          <option value="">Pilih pasangan, atau ketik sendiri di bawah</option>
-          ${pasanganNotulis().map(([a, b], i) => `<option value="${i}" ${w.notulis1 === a && w.notulis2 === b ? 'selected' : ''}>${aman(a)} &amp; ${aman(b)}</option>`).join('')}
-        </select></label>`}
+      ${judulBagian('Informasi rapat', 'Tempat tercetak tetap: Online melalui Zoom Meeting. Notulis 1 adalah verifikator V1 daerah ini, notulis 2 Imam Syafiq. Tanda tangan keduanya tercetak di bagian Tim penyusun.')}
       <div class="mt-4 grid gap-4 md:grid-cols-3">
         <label class="block text-[12.5px] text-white/70">Tanggal rapat${input('tanggalIso', w.tanggalIso, 'Tanggal rapat', { type: 'date', kunci: terkunci })}</label>
-        <label class="block text-[12.5px] text-white/70">Notulis 1 (korwil)${input('notulis1', w.notulis1, 'Notulis 1', { kunci: terkunci, ph: 'Nama notulis 1' })}</label>
-        <label class="block text-[12.5px] text-white/70">Notulis 2${input('notulis2', w.notulis2, 'Notulis 2', { kunci: terkunci, ph: 'Nama notulis 2' })}</label>
+        <label class="block text-[12.5px] text-white/70">Notulis 1 (verifikator V1)${input('notulis1', w.notulis1, 'Notulis 1', { kunci: terkunci, ph: 'Nama verifikator V1' })}
+          ${!terkunci && w.notulis1.trim() && !berkasTtd(w.notulis1) ? '<span class="mt-1 block text-[11.5px] text-amber-200/85">Tanda tangan untuk nama ini belum ada; kolomnya dibiarkan kosong.</span>' : ''}</label>
+        <label class="block text-[12.5px] text-white/70">Notulis 2${input('notulis2', w.notulis2, 'Notulis 2', { kunci: terkunci, ph: NOTULIS_2 })}</label>
       </div>
     </section>
 
@@ -846,7 +868,7 @@ function bentukSimpan(kunci, w, terbit) {
   const c = ctx(kunci);
   const dasar = {
     kunciDaerah: kunci, kab: c.d.kab, prov: c.d.prov,
-    tanggalIso: w.tanggalIso, notulis1: w.notulis1.trim(), notulis2: w.notulis2.trim(),
+    tanggalIso: w.tanggalIso, notulis1: w.notulis1.trim(), notulis2: w.notulis2.trim(), notulisVersi: VERSI_NOTULIS,
     progres: w.progres.map(p => ({ id: p.id, input: p.input, output: p.output })),
     umum: w.umum, keterangan: w.keterangan,
     masalah: w.masalah, catatan: w.catatan.map(s => s.trim()).filter(Boolean),
@@ -975,14 +997,6 @@ window.BA4 = {
     }, 350);
   },
 
-  pilihPasangan(i) {
-    const w = DRAF[EDITOR];
-    const p = pasanganNotulis()[+i];
-    if (!w || !p) return;
-    w.notulis1 = p[0]; w.notulis2 = p[1];
-    renderEditor();
-  },
-
   /** Isi ulang informasi umum dan rencana output dari BA TW II daerah ini.
       Isian TW II menggantikan isi kotak; kotak yang di TW II kosong dibiarkan. */
   async ambilTw2() {
@@ -994,7 +1008,6 @@ window.BA4 = {
       const tw2 = await ambilTw2(kunci);
       if (!tw2) { toast('Berita acara TW II daerah ini tidak ditemukan di arsip.'); return; }
       const cocok = terapkanTw2(kunci, w, tw2, true);
-      if (namaAkun(w.notulis1) || !w.notulis1.trim()) [w.notulis1, w.notulis2] = notulisBawaan(tw2);
       const total = w.umum.length;
       toast(cocok.length
         ? `Informasi umum ${cocok.length} dari ${total} ruas diambil dari BA TW II${tw2.tanggalTeks ? ' (' + tw2.tanggalTeks + ')' : ''}.`

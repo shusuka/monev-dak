@@ -13,4 +13,15 @@ Situs statis (HTML + Tailwind CDN + JS) dengan Firebase Firestore. Setelah mengu
 - Berita acara: setelah semua ruas daerah terverifikasi, V1 menyusun dan menerbitkannya dari halaman tinjau daerah (`assets/berita-acara-tw4.js`, koleksi `beritaAcaraTw4`). Bila progres fisik dan keuangan akhir seluruh ruas 100%, dipakai `assets/ba-tw4-100.docx`; selain itu `assets/ba-tw4-masalah.docx`. Admin melihat semua daerah, V1 daerah tugasnya, pemda hanya daerahnya setelah terbit.
 - Template berita acara: `python -I scripts/build-ba-tw4-template.py "<contoh 100%.docx>" "<contoh bermasalah.docx>"` bila contoh notulensi dari pusat berubah.
 - Tarikan eMon baru tanpa kertas kerja: argumen ketiga boleh dilewati, kolom kertas kerja diambil dari `assets/data-tw4.js` yang ada.
+- Notulis berita acara: notulis 1 adalah V1 daerah itu, notulis 2 Imam Syafiq. Tanda tangan di `assets/ttd/` (PNG transparan 600×300), dikenali dari nama notulis di `berita-acara-tw4.js`.
+- Satu daerah satu akun pemda: pendaftaran ditolak bila daerahnya sudah punya akun. Panel admin punya tombol untuk menghapus seluruh akun berlebih.
+
+## Fungsi server akun (`api/akun.js`)
+
+Peramban tidak bisa mengganti kata sandi atau menghapus akun orang lain, jadi dua hal itu lewat Firebase Admin SDK di Vercel:
+
+- Sandi sementara untuk petugas PFID (panel admin → Konfirmasi Data → Akun petugas PFID). Petugas yang masuk dengan sandi itu wajib membuat sandi baru.
+- Menghapus akun masuk saat admin menghapus peserta.
+
+Pemasangan sekali: Firebase Console → Project settings → Service accounts → **Generate new private key**. Isi berkas JSON-nya disimpan di Vercel (Settings → Environment Variables) sebagai `FIREBASE_SERVICE_ACCOUNT` untuk Production, lalu deploy ulang. Daftar admin sama dengan `adminEmail()` di `firestore.rules`; bila berubah, isi `ADMIN_EMAILS` (dipisah koma).
 
