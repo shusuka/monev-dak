@@ -21,6 +21,7 @@ Situs statis (HTML + Tailwind CDN + JS) dengan Firebase Firestore. Setelah mengu
 Peramban tidak bisa mengganti kata sandi atau menghapus akun orang lain, jadi dua hal itu lewat Firebase Admin SDK di Vercel:
 
 - Sandi sementara untuk petugas PFID (panel admin → Konfirmasi Data → Akun petugas PFID). Petugas yang masuk dengan sandi itu wajib membuat sandi baru.
+- Hapus akun petugas PFID dari panel yang sama, misalnya akun iseng yang memakai nama "jalan". Penugasan V1-nya ikut dilepas.
 - Menghapus akun masuk saat admin menghapus peserta.
 
 Pemasangan sekali: Firebase Console → Project settings → Service accounts → **Generate new private key**. Isi berkas JSON-nya disimpan di Vercel (Settings → Environment Variables) sebagai `FIREBASE_SERVICE_ACCOUNT` untuk Production, lalu deploy ulang. Daftar admin sama dengan `adminEmail()` di `firestore.rules`; bila berubah, isi `ADMIN_EMAILS` (dipisah koma).

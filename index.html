@@ -1567,8 +1567,8 @@ const store = {
   },
 
   /** Hapus satu peserta beserta seluruh hasilnya. Hanya admin yang diizinkan
-      oleh rules. Akun Authentication-nya tidak ikut terhapus — penghapusan
-      akun hanya mungkin dari Firebase Console atau Admin SDK. */
+      oleh rules. Akun masuknya dihapus lewat api/akun.mjs; hasilnya
+      { akunMasuk: true } bila berhasil, atau { akunMasuk: false, galat }. */
   async hapusPeserta(pid) {
     if (this.mode === 'firebase') {
       const { doc, getDoc, deleteDoc } = this.fs;
@@ -1588,8 +1588,14 @@ const store = {
       await deleteDoc(ref);
       /* Akun Authentication hanya bisa dihapus Admin SDK (api/akun.mjs). Bila
          fungsinya belum dipasang, cukup dokumennya yang hilang. */
+      let hasil = { akunMasuk: true };
       try { await panggilApiAkun({ aksi: 'hapus', uid: pid }); }
-      catch (e) { console.warn('[MonevDAK] akun masuk tak terhapus:', e.message || e); }
+      catch (e) {
+        console.warn('[MonevDAK] akun masuk tak terhapus:', e.message || e);
+        hasil = { akunMasuk: false, galat: e };
+      }
+      this.cacheHasil = null;
+      return hasil;
     } else {
       ['pre', 'post'].forEach(k => delete this.lokal.hasil[hasilId(pid, TW_AKTIF, k)]);
       delete this.lokal.peserta[pid];

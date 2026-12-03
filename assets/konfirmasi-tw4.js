@@ -2151,6 +2151,13 @@ window.KONF = {
   },
   pilih, isi, ketik, terapkan, ubahLagi, lk, foto, kendala, penyebab, semuaSesuai, simpan, ulangRuas, ulangSemua, hapusDataDaerah,
   simpanBalai, ubahTugas, hapusTugas,
+  /** Dipakai panel akun PFID saat akun petugas dihapus: penugasannya ikut
+      dilepas tanpa dialog kedua, lalu halaman admin digambar ulang. */
+  async lepasTugas(email) {
+    await tulisTugas(email, null);
+    await semuaTugas(true);
+    renderPusat();
+  },
   ketikBalai(k, v) { if (PILIH) salinanBalai(PILIH)[k] = v; },
   cekFoto(id, i, v) {
     const r = DATA[PILIH].ruas.find(x => x.id === id);

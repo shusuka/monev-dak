@@ -6,6 +6,9 @@
    (lewat api/akun.mjs). Petugas masuk dengan sandi itu, lalu aplikasi
    memintanya membuat sandi baru sebelum bisa bekerja.
 
+   Admin juga bisa menghapus akun petugas, misalnya akun iseng yang
+   memakai nama "jalan" supaya terbaca sebagai PFID.
+
    Panel admin juga menunjukkan dua hal yang membuat login V1 "berbeda":
      - penugasan V1 yang emailnya tidak cocok dengan akun mana pun;
      - akun ganda: satu petugas mendaftar lebih dari sekali.
@@ -78,7 +81,10 @@ function gambar() {
           <p class="mt-0.5 text-[12px] text-white/50">User id <span class="font-mono text-white/75">${aman(userId(a.email))}</span> · ${aman(a.email)}</p>
           <p class="mt-0.5 text-[12px] ${t ? 'text-teal-200/80' : 'text-white/40'}">${t ? 'V1 untuk ' + (t.daerah || []).length + ' daerah' : 'Belum ditugaskan sebagai V1'}</p>
         </div>
-        <button type="button" onclick="AKUN.bukaSandi('${aman(a.pid)}')" class="min-h-[40px] rounded-full border border-white/20 px-4 py-2 text-[12.5px] font-medium text-white/85 transition hover:bg-white/10">Beri sandi sementara</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="AKUN.bukaSandi('${aman(a.pid)}')" class="min-h-[40px] rounded-full border border-white/20 px-4 py-2 text-[12.5px] font-medium text-white/85 transition hover:bg-white/10">Beri sandi sementara</button>
+          <button type="button" onclick="AKUN.bukaHapus('${aman(a.pid)}')" class="min-h-[40px] rounded-full px-4 py-2 text-[12.5px] font-medium text-rose-200/85 transition hover:bg-rose-500/10">Hapus akun</button>
+        </div>
       </li>`;
     }).join('')}</ul>`
     : '<p class="mt-4 rounded-2xl bg-white/[.04] px-4 py-3 text-[13px] text-white/60">Belum ada akun petugas PFID.</p>'}
@@ -155,6 +161,65 @@ function bukaSandi(pid) {
   inp.focus(); inp.select();
 }
 
+/** Hapus akun petugas: profil, hasil tes, akun masuk, dan penugasan V1-nya.
+    Untuk akun yang dibuat orang iseng memakai nama "jalan". */
+function bukaHapus(pid) {
+  const a = AKUN.find(x => x.pid === pid);
+  if (!a) return;
+  const t = TUGAS.find(x => emailKecil(x.email) === emailKecil(a.email));
+  const lapis = document.createElement('div');
+  lapis.className = 'konf-dialog';
+  lapis.innerHTML = `<div class="konf-dialog__kotak" role="alertdialog" aria-modal="true" aria-labelledby="hapusAkunJudul" aria-describedby="hapusAkunIsi">
+    <h2 id="hapusAkunJudul" class="text-[18px] font-semibold">Hapus akun ${aman(a.nama)}?</h2>
+    <div id="hapusAkunIsi" class="mt-2 text-[13px] leading-[1.6] text-white/65">
+      <p>User id <span class="font-mono text-white">${aman(userId(a.email))}</span> · ${aman(a.email)}</p>
+      <p class="mt-2">Akun masuk, profil, dan nilai pre/post test-nya dihapus permanen. Pemiliknya tidak bisa masuk lagi dengan akun ini.</p>
+      ${t ? `<p class="mt-2 text-amber-100">Akun ini V1 untuk ${(t.daerah || []).length} daerah. Penugasannya ikut dilepas; hasil verifikasi yang sudah tersimpan tetap ada.</p>` : ''}
+    </div>
+    <p data-pesan class="mt-3 hidden rounded-2xl bg-rose-500/10 px-4 py-3 text-[13px] leading-[1.6] text-rose-100 ring-1 ring-rose-400/35"></p>
+    <div class="mt-5 flex flex-wrap justify-end gap-3">
+      <button type="button" data-aksi="tutup" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Batal</button>
+      <button type="button" data-aksi="hapus" class="rounded-full bg-rose-500 px-5 py-2.5 text-[13px] font-semibold text-white disabled:opacity-50">Hapus akun</button>
+    </div>
+  </div>`;
+  const pesan = lapis.querySelector('[data-pesan]');
+  const tombol = lapis.querySelector('[data-aksi="hapus"]');
+  const tutup = () => { document.removeEventListener('keydown', esc); lapis.remove(); };
+  const esc = e => { if (e.key === 'Escape' && !tombol.disabled) tutup(); };
+
+  lapis.addEventListener('click', async e => {
+    if (e.target === lapis && !tombol.disabled) return tutup();
+    const aksi = e.target.closest('[data-aksi]');
+    if (!aksi) return;
+    if (aksi.dataset.aksi === 'tutup') return tutup();
+    if (aksi.dataset.aksi !== 'hapus') return;
+    tombol.disabled = true; tombol.textContent = 'Menghapus…';
+    let hasil;
+    try { hasil = await store.hapusPeserta(a.pid); }
+    catch (ex) {
+      tombol.disabled = false; tombol.textContent = 'Hapus akun';
+      pesan.textContent = 'Gagal menghapus: ' + (ex.code || ex.message);
+      pesan.classList.remove('hidden');
+      return;
+    }
+    AKUN = AKUN.filter(x => x.pid !== a.pid);
+    tutup();
+    const akunMasuk = !hasil || hasil.akunMasuk !== false;
+    if (typeof toast === 'function') {
+      toast(akunMasuk ? `Akun ${a.nama} dihapus.`
+        : `Profil ${a.nama} dihapus, tetapi akun masuknya belum: ${(hasil.galat && hasil.galat.message) || 'fungsi server akun tidak menjawab'}.`);
+    }
+    if (t && window.KONF && window.KONF.lepasTugas) {
+      try { await window.KONF.lepasTugas(t.email); return; }
+      catch (ex) { if (typeof toast === 'function') toast('Penugasan V1 belum terlepas: ' + (ex.code || ex.message)); }
+    }
+    gambar();
+  });
+  document.addEventListener('keydown', esc);
+  document.body.appendChild(lapis);
+  lapis.querySelector('[data-aksi="tutup"]').focus();
+}
+
 /** Petugas yang masuk dengan sandi sementara wajib membuat sandi baru. */
 function wajibGanti() {
   return new Promise(selesai => {
@@ -219,6 +284,7 @@ window.AKUN = {
     if (WADAH === wadah) gambar();
   },
   bukaSandi,
+  bukaHapus,
   wajibGanti
 };
 })();
