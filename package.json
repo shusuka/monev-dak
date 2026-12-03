@@ -4,6 +4,6 @@
   "description": "Situs statis MonevDAK; satu fungsi server di api/ untuk tindakan admin atas akun.",
   "engines": { "node": ">=22" },
   "dependencies": {
-    "firebase-admin": "^14.5.1"
+    "firebase-admin": "^13.10.0"
   }
 }
