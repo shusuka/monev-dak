@@ -66,7 +66,6 @@ const PENYEBAB = [
   'Keterlambatan mobilisasi alat berat', 'Kekurangan tenaga kerja', 'Perubahan desain',
   'Gangguan utilitas', 'Keadaan darurat bencana alam', 'Keadaan darurat konflik masyarakat'
 ];
-const MAKS_PENYEBAB = 2;
 /* Kelengkapan eMon yang tidak dihitung pada progres verifikasi. */
 const LK_TANPA_POIN = ['Justifikasi teknis'];
 
@@ -692,12 +691,11 @@ function isiPemda(kunci, r, st) {
 
     <div class="mt-5">
       <p id="konf-sebab-judul-${id}" class="text-[13.5px] font-medium">Kendala atau permasalahan <span class="font-normal text-white/40">(bila ada)</span></p>
-      <p class="mt-0.5 text-[12px] leading-[1.6] text-white/50">Pilih penyebabnya, paling banyak ${MAKS_PENYEBAB}. ${w.penyebab.length
-        ? `<span class="text-white/70">${w.penyebab.length} dari ${MAKS_PENYEBAB} dipilih.</span>` : ''}</p>
+      <p class="mt-0.5 text-[12px] leading-[1.6] text-white/50">Pilih semua penyebab yang terjadi; boleh lebih dari satu. ${w.penyebab.length
+        ? `<span class="text-white/70">${w.penyebab.length} dipilih.</span>` : ''}</p>
       <div class="mt-2.5 flex flex-wrap gap-2" role="group" aria-labelledby="konf-sebab-judul-${id}">${PENYEBAB.map((p, i) => {
         const on = w.penyebab.includes(p);
-        const penuh = !on && w.penyebab.length >= MAKS_PENYEBAB;
-        return `<button type="button" aria-pressed="${on}" ${penuh ? 'disabled' : ''} onclick="KONF.penyebab('${id}',${i})"
+        return `<button type="button" aria-pressed="${on}" onclick="KONF.penyebab('${id}',${i})"
           class="konf-sebab ${on ? 'konf-sebab--on' : ''}">${on ? IKON_CENTANG : ''}${aman(p)}</button>`;
       }).join('')}</div>
       <label for="konf-kendala-${id}" class="mt-3 block text-[12.5px] text-white/60">Uraian kendala</label>
@@ -946,14 +944,14 @@ function kendala(id, nilai) {
   salinanKerja(kunci, r).kendala = nilai;
 }
 
-/** Pilih atau lepas satu penyebab kendala; lebih dari dua ditolak. */
+/** Pilih atau lepas satu penyebab kendala. */
 function penyebab(id, i) {
   const kunci = kunciSaya(), r = DATA[kunci].ruas.find(x => x.id === id);
   const w = salinanKerja(kunci, r);
   const p = PENYEBAB[i];
   if (!p) return;
   if (w.penyebab.includes(p)) w.penyebab = w.penyebab.filter(x => x !== p);
-  else if (w.penyebab.length < MAKS_PENYEBAB) w.penyebab = [...w.penyebab, p];
+  else w.penyebab = [...w.penyebab, p];
   const kartu = gambarUlangKartu(id);
   const tombol = kartu && kartu.querySelectorAll('.konf-sebab')[i];
   if (tombol) tombol.focus();
