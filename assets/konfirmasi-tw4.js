@@ -1588,7 +1588,10 @@ function panelTugasAdmin() {
         <h2 id="konfTugasJudul" class="text-[16px] font-semibold">Verifikator V1 per daerah</h2>
         <p class="mt-1 max-w-[640px] text-[12.5px] leading-[1.6] text-white/55">Petugas PFID hanya melihat dan memverifikasi daerah yang ditugaskan di sini. Admin tetap melihat semua daerah.</p>
       </div>
-      <button type="button" onclick="KONF.ubahTugas('')" class="rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Tambah verifikator</button>
+      <div class="flex flex-wrap gap-2">
+        ${window.JADWAL_DESK_TW4 ? `<button type="button" onclick="KONF.terapkanJadwal()" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Terapkan jadwal desk</button>` : ''}
+        <button type="button" onclick="KONF.ubahTugas('')" class="rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Tambah verifikator</button>
+      </div>
     </div>
     ${daftar.length ? `<ul class="mt-4 divide-y divide-white/[.07]">${daftar.map(t => `
       <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -1608,6 +1611,130 @@ function panelTugasAdmin() {
       <p class="mt-2 text-[12px] leading-[1.7] text-amber-50/75">${tanpa.map(k => aman(DATA[k].kab)).join(', ')}</p>
     </details>` : ''}
   </section>`;
+}
+
+/* Nama desk di jadwal → pola nama/email akun petugasnya (sama dengan tabel
+   tanda tangan di berita-acara-tw4.js). */
+const POLA_DESK = {
+  akram: /akram/, yusuf: /amiruddin|yusuf/, yolanda: /yolanda|brigitta/, robby: /rob+y|hidayat/,
+  frandi: /frandi/, dyah: /dyah|nurnaningtyas/, sinta: /sinta/, yusrel: /yusrel|wibawa/
+};
+
+/** Terapkan window.JADWAL_DESK_TW4: setiap daerah di jadwal mendapat V1
+    sesuai desknya, dan dilepas dari V1 lain. Daerah di luar jadwal tidak
+    disentuh. Admin memilih akun tiap desk bila ada lebih dari satu. */
+async function terapkanJadwal() {
+  const jadwal = (window.JADWAL_DESK_TW4 || []).map(d => ({
+    ...d, daerah: [...new Set(Object.values(d.hari).flat())].filter(k => DATA[k])
+  }));
+  let petugas = [];
+  try {
+    petugas = (await store.semuaPeserta()).filter(p => p.email && window.BA && window.BA.akunPfid(p))
+      .sort((a, b) => String(a.nama).localeCompare(String(b.nama), 'id'));
+  } catch (e) { toast('Daftar akun petugas tak terbaca: ' + (e.code || e.message)); return; }
+  const tugasLama = SEMUA_TUGAS || [];
+  const punyaTugas = new Set(tugasLama.map(t => emailKunci(t.email)));
+  const cocok = d => {
+    const pola = POLA_DESK[d.nama.toLowerCase()];
+    return pola ? petugas.filter(p => pola.test((String(p.nama) + ' ' + p.email).toLowerCase().replace(/jalan/g, ' '))) : [];
+  };
+  const bawaan = d => {
+    const c = cocok(d);
+    return emailKunci((c.find(p => punyaTugas.has(emailKunci(p.email))) || c[0] || {}).email || '');
+  };
+  const pilihan = (d, dipilih) => {
+    const c = new Set(cocok(d).map(p => p.email));
+    const urut = [...petugas].sort((a, b) => (c.has(b.email) - c.has(a.email)));
+    return `<option value="">Lewati desk ini</option>` + urut.map(p => `<option value="${aman(emailKunci(p.email))}" ${emailKunci(p.email) === dipilih ? 'selected' : ''}>${aman(p.nama)} · ${aman(p.email.split('@')[0])}${c.has(p.email) ? '' : ' (nama lain)'}</option>`).join('');
+  };
+
+  const lapis = document.createElement('div');
+  lapis.className = 'konf-dialog';
+  lapis.innerHTML = `<div class="konf-dialog__kotak konf-dialog__kotak--lebar" role="dialog" aria-modal="true" aria-labelledby="jadwalJudul">
+    <h2 id="jadwalJudul" class="text-[18px] font-semibold">Terapkan jadwal desk</h2>
+    <p class="mt-2 text-[13px] leading-[1.6] text-white/65">Setiap daerah di jadwal 7 sampai 10 Desember mendapat V1 sesuai desknya dan dilepas dari V1 lain.
+      Periksa akun tiap desk; bila petugas punya lebih dari satu akun, pilih akun yang ia pakai masuk.</p>
+    <ul data-daftar class="konf-dialog__gulir mt-4 space-y-2">${jadwal.map((d, i) => {
+      const c = cocok(d);
+      return `<li class="rounded-2xl bg-white/[.035] px-3.5 py-3">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p class="min-w-[150px] flex-1 text-[13.5px] font-semibold">Desk ${d.desk} · ${aman(d.nama)}
+            <span class="block text-[12px] font-normal text-white/50">${d.daerah.length} daerah · ${Object.entries(d.hari).map(([h, ks]) => aman(h.split(',')[0]) + ' ' + ks.length).join(', ')}</span></p>
+          <select data-desk="${i}" aria-label="Akun untuk desk ${d.desk} ${aman(d.nama)}" class="konf-input w-full sm:w-[300px] [&>option]:bg-ink">${pilihan(d, bawaan(d))}</select>
+        </div>
+        ${c.length === 0 ? `<p class="mt-1.5 text-[12px] text-rose-200">Tidak ada akun bernama ${aman(d.nama)}. Pilih akunnya, atau lewati desk ini.</p>`
+          : c.length > 1 ? `<p class="mt-1.5 text-[12px] text-amber-200">${c.length} akun cocok dengan nama ${aman(d.nama)}. Pastikan yang dipilih akun yang ia pakai masuk.</p>` : ''}
+      </li>`;
+    }).join('')}</ul>
+    <p data-ringkas class="mt-3 text-[12.5px] leading-[1.6] text-white/60"></p>
+    <p data-galat class="mt-2 hidden text-[12.5px] font-medium text-rose-300" role="alert"></p>
+    <div class="mt-5 flex flex-wrap justify-end gap-3">
+      <button type="button" data-aksi="batal" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Batal</button>
+      <button type="button" data-aksi="simpan" class="rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black disabled:opacity-50">Terapkan</button>
+    </div>
+  </div>`;
+
+  const galat = lapis.querySelector('[data-galat]');
+  const tombol = lapis.querySelector('[data-aksi="simpan"]');
+  /** Penugasan baru: { email: { nama, daerah:Set } } untuk semua akun yang berubah. */
+  const rencana = () => {
+    const pilih = jadwal.map((d, i) => ({ d, email: lapis.querySelector(`[data-desk="${i}"]`).value }));
+    const ganda = pilih.filter(x => x.email).map(x => x.email).filter((e, i, a) => a.indexOf(e) !== i);
+    const terjadwal = new Set(pilih.filter(x => x.email).flatMap(x => x.d.daerah));
+    const baru = {};
+    tugasLama.forEach(t => { baru[emailKunci(t.email)] = { nama: t.nama, daerah: new Set((t.daerah || []).filter(k => !terjadwal.has(k))) }; });
+    pilih.filter(x => x.email).forEach(({ d, email }) => {
+      const akun = petugas.find(p => emailKunci(p.email) === email);
+      const w = baru[email] || (baru[email] = { nama: '', daerah: new Set() });
+      w.nama = (akun && akun.nama) || w.nama || d.nama;
+      d.daerah.forEach(k => w.daerah.add(k));
+    });
+    const lepas = tugasLama.reduce((n, t) => n + (t.daerah || []).filter(k => terjadwal.has(k) && !baru[emailKunci(t.email)].daerah.has(k)).length, 0);
+    return { baru, ganda, terjadwal, lepas, dilewati: pilih.filter(x => !x.email).map(x => x.d.nama) };
+  };
+  const segarkan = () => {
+    const r = rencana();
+    lapis.querySelector('[data-ringkas]').textContent = `${r.terjadwal.size} daerah akan diatur.`
+      + (r.lepas ? ` ${r.lepas} penugasan lama dilepas dari akun lain.` : '')
+      + (r.dilewati.length ? ` Dilewati: ${r.dilewati.join(', ')}.` : '');
+    galat.classList.toggle('hidden', !r.ganda.length);
+    galat.textContent = r.ganda.length ? 'Satu akun dipilih untuk lebih dari satu desk. Pilih akun yang berbeda.' : '';
+    tombol.disabled = !!r.ganda.length || !r.terjadwal.size;
+  };
+  const tutup = () => { document.removeEventListener('keydown', esc); lapis.remove(); };
+  const esc = e => { if (e.key === 'Escape' && tombol.textContent === 'Terapkan') tutup(); };
+
+  lapis.addEventListener('change', segarkan);
+  lapis.addEventListener('click', async e => {
+    if (e.target === lapis) return tutup();
+    const aksi = e.target.closest('[data-aksi]');
+    if (!aksi) return;
+    if (aksi.dataset.aksi === 'batal') return tutup();
+    const r = rencana();
+    if (r.ganda.length) return;
+    tombol.disabled = true; tombol.textContent = 'Menyimpan…';
+    try {
+      const lamaPer = new Map(tugasLama.map(t => [emailKunci(t.email), t]));
+      for (const [email, w] of Object.entries(r.baru)) {
+        const daerah = [...w.daerah].sort();
+        const lama = lamaPer.get(email);
+        if (lama && lama.nama === w.nama && JSON.stringify([...(lama.daerah || [])].sort()) === JSON.stringify(daerah)) continue;
+        await tulisTugas(email, daerah.length ? { nama: w.nama, daerah } : null);
+      }
+      await semuaTugas(true);
+      tutup();
+      toast(`Jadwal desk diterapkan: ${r.terjadwal.size} daerah.`);
+      renderPusat();
+    } catch (ex) {
+      tombol.disabled = false; tombol.textContent = 'Terapkan';
+      galat.textContent = 'Gagal menyimpan: ' + (ex.code || ex.message) + '. Sebagian penugasan mungkin sudah tersimpan; coba terapkan lagi.';
+      galat.classList.remove('hidden');
+    }
+  });
+  document.addEventListener('keydown', esc);
+  document.body.appendChild(lapis);
+  segarkan();
+  lapis.querySelector('select').focus();
 }
 
 /** Dialog tambah/ubah penugasan. Email kosong berarti verifikator baru. */
@@ -2150,7 +2277,7 @@ window.KONF = {
     gambarUlangKartu(id, true);
   },
   pilih, isi, ketik, terapkan, ubahLagi, lk, foto, kendala, penyebab, semuaSesuai, simpan, ulangRuas, ulangSemua, hapusDataDaerah,
-  simpanBalai, ubahTugas, hapusTugas,
+  simpanBalai, ubahTugas, hapusTugas, terapkanJadwal,
   /** Dipakai panel akun PFID saat akun petugas dihapus: penugasannya ikut
       dilepas tanpa dialog kedua, lalu halaman admin digambar ulang. */
   async lepasTugas(email) {
