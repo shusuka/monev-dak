@@ -670,7 +670,6 @@ function kendalaTerbit(kunci, w) {
   if (h.terverifikasi < h.ruas.length) k.push(`${h.ruas.length - h.terverifikasi} ruas belum terverifikasi.`);
   if (!w.tanggalIso) k.push('Tanggal rapat belum diisi.');
   if (!w.notulis1.trim() || !w.notulis2.trim()) k.push('Nama kedua notulis belum lengkap.');
-  if (!barisBalai(kunci)) k.push('Identitas pejabat balai daerah ini belum disimpan (baris "Dihadiri balai" masih kosong).');
   if (h.jenis === 'masalah') {
     const isi = w.masalah.filter(m => m.masalah.trim());
     if (!isi.length) k.push('Tabel permasalahan masih kosong.');
@@ -815,7 +814,7 @@ function renderEditor() {
     <section class="glass mt-5 rounded-3xl p-5 md:p-6">
       ${judulBagian('Catatan', 'Tiap baris menjadi satu butir bernomor. Baris "Dihadiri balai" terisi sendiri dari identitas pejabat balai yang disimpan di halaman daerah.')}
       ${!barisBalai(kunci) ? `<div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-[13px] leading-[1.6] text-amber-100">
-        <p class="min-w-[220px] flex-1">Identitas pejabat balai daerah ini belum disimpan. Isi nama, gelar, dan NIP, lalu tekan <strong>Simpan identitas</strong>; baris "Dihadiri balai" langsung terisi.</p>
+        <p class="min-w-[220px] flex-1">Identitas pejabat balai belum disimpan (tidak wajib). Bila diisi di halaman daerah, baris "Dihadiri balai" terisi sendiri.</p>
         <button type="button" onclick="BA4.keBalai()" class="${KELAS_TOMBOL}">Isi identitas balai</button>
       </div>` : terkunci && !(w.catatan || []).some(t => String(t).trim() === barisBalai(kunci)) ? `<p class="mt-3 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-[13px] leading-[1.6] text-amber-100">
         Berita acara ini terbit sebelum identitas pejabat balai tersimpan, jadi baris balainya belum ikut. Tarik kembali ke draf lalu terbitkan lagi untuk memperbaruinya.</p>` : ''}

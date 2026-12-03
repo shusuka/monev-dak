@@ -7,7 +7,7 @@
         kendalanya, lalu mengirim.
      2. Verifikator V1 meninjau kiriman daerah yang ditugaskan kepadanya,
         mencocokkan foto, mengisi kesesuaian item, dan mencatat pejabat
-        balai yang memverifikasi (nama, gelar, NIP) sebelum memverifikasi.
+        balai yang memverifikasi (nama, gelar, NIP); boleh dikosongkan.
 
    Penugasan V1 diatur admin di panel: verifikator/{email} = { nama, daerah }.
    Petugas PFID tanpa penugasan tidak melihat daerah mana pun; admin melihat
@@ -1329,10 +1329,10 @@ function salinanBalai(kunci) {
   return BALAI[kunci];
 }
 
-/** Lengkap dan sudah tersimpan di dokumen verifikasi daerah ini. */
+/** Sudah ada nama pejabat yang tersimpan untuk daerah ini. */
 function balaiSiap(kunci) {
   const b = (VERIF[kunci] || {}).balai;
-  return !!(b && b.nama && b.gelar && NIP_POLA.test(nipBersih(b.nip)));
+  return !!(b && b.nama);
 }
 
 function panelBalai(kunci) {
@@ -1348,12 +1348,12 @@ function panelBalai(kunci) {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-[220px] flex-1">
         <h2 id="konfBalaiJudul" class="text-[15px] font-semibold">Pejabat balai yang memverifikasi</h2>
-        <p class="mt-1 text-[12.5px] leading-[1.6] text-white/55">Wajib diisi sebelum ruas pertama diverifikasi. Tercatat pada tiap ruas yang Anda verifikasi dan pada kertas kerja unduhan.</p>
+        <p class="mt-1 text-[12.5px] leading-[1.6] text-white/55">Tidak wajib. Bila diisi, tercatat pada tiap ruas yang Anda verifikasi, kertas kerja unduhan, dan baris "Dihadiri balai" di berita acara.</p>
       </div>
       ${siap && b.tersimpan ? `<span class="rounded-full bg-emerald-400/10 px-3 py-1 text-[11.5px] font-medium text-emerald-200 ring-1 ring-emerald-400/30">Tersimpan</span>`
         /* Isian bisa terisi dari daerah lain yang terakhir dibuka di perangkat
            ini; tanpa ditekan Simpan, daerah ini belum punya data balai. */
-        : `<span class="rounded-full bg-amber-400/10 px-3 py-1 text-[11.5px] font-medium text-amber-200 ring-1 ring-amber-300/40">Belum disimpan untuk daerah ini</span>`}
+        : `<span class="rounded-full bg-white/[.06] px-3 py-1 text-[11.5px] font-medium text-white/60 ring-1 ring-white/15">Opsional · belum disimpan</span>`}
     </div>
     <div class="mt-4 grid gap-3 md:grid-cols-[1.4fr,1fr,1fr]">
       ${isian('nama', 'Nama pejabat', 'Nama tanpa gelar', 'autocomplete="name"')}
@@ -1369,9 +1369,10 @@ function panelBalai(kunci) {
 
 function periksaBalai(b) {
   b.galat = {};
-  if (b.nama.trim().length < 3) b.galat.nama = 'Tulis nama pejabat.';
-  if (!b.gelar.trim()) b.galat.gelar = 'Tulis gelarnya. Bila tanpa gelar, tulis "-".';
-  if (!NIP_POLA.test(nipBersih(b.nip))) b.galat.nip = 'NIP terdiri dari 18 digit angka.';
+  /* Semua kolom boleh kosong; yang diisi tetap diperiksa bentuknya. */
+  const ada = b.nama.trim() || b.gelar.trim() || nipBersih(b.nip);
+  if (ada && b.nama.trim().length < 3) b.galat.nama = 'Tulis nama pejabat, atau kosongkan semua kolom.';
+  if (nipBersih(b.nip) && !NIP_POLA.test(nipBersih(b.nip))) b.galat.nip = 'NIP terdiri dari 18 digit angka.';
   return !Object.keys(b.galat).length;
 }
 
@@ -1385,7 +1386,7 @@ async function simpanBalai() {
     await tulisBalai(kunci, { nama: b.nama.trim(), gelar: b.gelar.trim(), nip: nipBersih(b.nip) });
     SIBUK = '';
     delete BALAI[kunci];
-    toast('Identitas pejabat balai tersimpan.');
+    toast(b.nama.trim() ? 'Identitas pejabat balai tersimpan.' : 'Identitas pejabat balai dikosongkan.');
   } catch (e) {
     console.error('[MonevDAK] identitas balai gagal disimpan:', e);
     SIBUK = '';
@@ -1524,12 +1525,6 @@ async function putuskan(id, status) {
     return;
   }
   if (status === 'terverifikasi') {
-    if (!balaiSiap(kunci)) {
-      toast('Isi dan simpan identitas pejabat balai lebih dahulu.');
-      const kotak = el('#konfBalai');
-      if (kotak) { kotak.scrollIntoView({ block: 'center', behavior: 'smooth' }); const n = el('#konf-balai-nama'); if (n) n.focus({ preventScroll: true }); }
-      return;
-    }
     if (w.foto.some(x => x !== 'S' && x !== 'T')) {
       w.galat = 'Cocokkan ketiga foto kegiatan (Sesuai atau Tidak) sebelum memverifikasi.';
       w.galatFoto = true;
@@ -1543,7 +1538,7 @@ async function putuskan(id, status) {
   try {
     await tulisRuas(COL_PUSAT, kunci, id, {
       status, kes: w.kes, foto: w.foto, tl: w.tl.trim(), catatan: w.catatan.trim(), at: Date.now(),
-      balai: status === 'terverifikasi' && b ? { nama: b.nama, gelar: b.gelar, nip: b.nip } : null
+      balai: status === 'terverifikasi' && b && b.nama ? { nama: b.nama, gelar: b.gelar, nip: b.nip } : null
     });
     SIBUK = '';
     delete PUTUS[id];
