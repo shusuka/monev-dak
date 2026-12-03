@@ -2038,35 +2038,61 @@ async function unduh() {
     const gaya = c => [7, 8, 12, 13].includes(c) ? 6 : [5, 10, 11].includes(c) ? 7 : (c === 6 || (c >= 14 && c <= 30)) ? 8 : 5;
     baris.push({ r: n, sel: nilai.map((v, c) => kkSel(H(c) + n, v, gaya(c))) });
 
-    const st = statusRuas(kunci, r.id);
-    const b = p.balai || {};
-    const skor = skorRuas(kunci, r);
-    status.push([kk.prov || 'Provinsi ' + d.prov, kk.daerah || d.kab, r.kode + ' - ' + r.nama,
-      { belum: 'Belum diperiksa', draf: 'Draf', dikirim: 'Dikirim', kembali: 'Dikirim', verif: 'Dikirim' }[st],
-      p.status === 'terverifikasi' ? 'Terverifikasi' : p.status === 'dikembalikan' ? 'Dikembalikan' : '',
-      skor.persen, `${skor.dapat} dari ${skor.dari}`,
-      skor.kelompok.map(g => `${g.label} ${g.dapat}/${g.dari}`).join(', '),
-      penyebabPemda(j).join('; '), String(j.kendala || '').trim(),
-      KOLOM.filter(c => f[c.k] && (f[c.k].s === 'ubah' || f[c.k].s === 'sudah')).map(c => c.label).join(', '),
-      (p.oleh && p.oleh.nama) || '', b.nama || '', b.gelar || '', b.nip ? String(b.nip) : '', p.catatan || '']);
+    status.push({ kunci, d, r, j, p, f, kk });
   });
 
   const lembar1 = kkLembar({ lebar: KK_LEBAR, baris, gabung, beku: 6,
     tinggi: { 1: 25.5, 2: 25.5, 3: 32.25, 4: 32.25, 5: 52.5, '*': 27 },
     filter: `A5:${H(KK_KEPALA.length - 1)}${urutan.length + 5}` });
 
-  /* ── Lembar 2: status verifikasi ── */
-  /* Progres verifikasi = poin "sesuai" seperti bilah di halaman V1:
-     fisik dan keuangan 100%, PHO, foto, kelengkapan eMon (tanpa justifikasi
+  /* ── Lembar 2: jejak isian pemda dan verifikasi V1 per ruas ──
+     Lembar 1 mengikuti format kertas kerja rakor dan hanya memuat angka
+     akhir; lembar ini menyimpan semua isian yang tidak punya kolom di sana.
+     Progres verifikasi = poin "sesuai" seperti bilah di halaman V1: fisik
+     dan keuangan 100%, PHO, foto, kelengkapan eMon (tanpa justifikasi
      teknis), dan kesesuaian item. */
-  const KEPALA2 = ['Provinsi', 'Daerah', 'Detail Rincian', 'Status Pemda', 'Status Verifikasi',
-                   'Progres Verifikasi V1 (%)', 'Poin Sesuai', 'Rincian Poin', 'Penyebab Kendala', 'Uraian Kendala',
-                   'Angka diperbarui pemda', 'Verifikator V1', 'Pejabat Balai', 'Gelar', 'NIP', 'Catatan Verifikator'];
-  const KOL_NIP = KEPALA2.indexOf('NIP');
-  const baris2 = [{ r: 1, sel: KEPALA2.map((t, c) => kkSel(H(c) + 1, t, 3)) },
-    ...status.map((row, i) => ({ r: i + 2, sel: row.map((v, c) => kkSel(H(c) + (i + 2), v, c === KOL_NIP || c === 5 || c === 6 ? 8 : 5)) }))];
-  const lembar2 = kkLembar({ lebar: [20, 20, 38, 15, 16, 14, 12, 34, 34, 40, 24, 20, 26, 14, 22, 34], baris: baris2, gabung: [], beku: 2,
-    tinggi: { 1: 30 }, filter: `A1:${H(KEPALA2.length - 1)}${status.length + 1}` });
+  const waktu = ms => {
+    if (!ms) return '';
+    const t = new Date(ms), dd = x => String(x).padStart(2, '0');
+    return `${t.getDate()} ${BULAN[t.getMonth()]} ${t.getFullYear()} ${dd(t.getHours())}.${dd(t.getMinutes())}`;
+  };
+  const adaBelum = v => v === 1 ? 'Ada' : v === 0 ? 'Belum' : '-';
+  const sesuaiTidak = v => v === 'S' ? 'Sesuai' : v === 'T' ? 'Tidak sesuai' : '-';
+  const perubahan = (f, r) => KOLOM.filter(c => c.k !== 'pho' && f[c.k] && f[c.k].s === 'ubah').map(c => {
+    const x = f[c.k];
+    const lama = r.e[c.k];
+    const tunda = x.ok === false ? ' (belum dikonfirmasi pemda)' : '';
+    return `${c.label}: ${fmtNilai(c.tipe, lama)} → ${x.v == null ? '-' : fmtNilai(c.tipe, x.v)}${tunda}`;
+  }).join('; ');
+  const KOLOM2 = [
+    ['Provinsi', 20, x => x.kk.prov || 'Provinsi ' + x.d.prov],
+    ['Daerah', 20, x => x.kk.daerah || x.d.kab],
+    ['Detail Rincian', 38, x => x.r.kode + ' - ' + x.r.nama],
+    ['Status Pemda', 15, x => ({ belum: 'Belum diperiksa', draf: 'Draf', dikirim: 'Dikirim', kembali: 'Dikirim', verif: 'Dikirim' }[statusRuas(x.kunci, x.r.id)])],
+    ['Diisi oleh (pemda)', 22, x => (x.j.oleh && x.j.oleh.nama) || ''],
+    ['Dikirim pemda', 18, x => waktu(x.j.dikirimAt)],
+    ['Angka diperbarui pemda (eMon → pemda)', 46, x => perubahan(x.f, x.r)],
+    ['PHO menurut pemda', 18, x => x.f.pho ? (x.f.pho.s === 'sudah' ? 'Sudah, ' + fmtTgl(x.f.pho.v) : 'Belum') : ''],
+    ['Foto menurut pemda (0% / 50% / 100%)', 24, x => Array.isArray(x.j.foto) ? x.j.foto.map(adaBelum).join(' / ') : ''],
+    ['Penyebab Kendala', 34, x => penyebabPemda(x.j).join('; ')],
+    ['Uraian Kendala', 40, x => String(x.j.kendala || '').trim()],
+    ['Status Verifikasi', 16, x => x.p.status === 'terverifikasi' ? 'Terverifikasi' : x.p.status === 'dikembalikan' ? 'Dikembalikan' : ''],
+    ['Waktu Verifikasi', 18, x => x.p.status ? waktu(x.p.at) : ''],
+    ['Verifikator V1', 20, x => (x.p.oleh && x.p.oleh.nama) || ''],
+    ['Progres Verifikasi V1 (%)', 14, x => skorRuas(x.kunci, x.r).persen, 8],
+    ['Poin Sesuai', 12, x => { const k = skorRuas(x.kunci, x.r); return `${k.dapat} dari ${k.dari}`; }, 8],
+    ['Rincian Poin', 34, x => skorRuas(x.kunci, x.r).kelompok.map(g => `${g.label} ${g.dapat}/${g.dari}`).join(', ')],
+    ['Cek Foto V1 (0% / 50% / 100%)', 30, x => Array.isArray(x.p.foto) ? x.p.foto.map(sesuaiTidak).join(' / ') : ''],
+    ['Tindak Lanjut V1', 34, x => x.p.tl || ''],
+    ['Catatan Verifikator', 34, x => x.p.catatan || ''],
+    ['Pejabat Balai', 26, x => (x.p.balai || {}).nama || ''],
+    ['Gelar', 14, x => (x.p.balai || {}).gelar || ''],
+    ['NIP', 22, x => (x.p.balai || {}).nip ? String(x.p.balai.nip) : '', 8]
+  ];
+  const baris2 = [{ r: 1, sel: KOLOM2.map(([t], c) => kkSel(H(c) + 1, t, 3)) },
+    ...status.map((x, i) => ({ r: i + 2, sel: KOLOM2.map(([, , isi, g], c) => kkSel(H(c) + (i + 2), isi(x), g || 5)) }))];
+  const lembar2 = kkLembar({ lebar: KOLOM2.map(k => k[1]), baris: baris2, gabung: [], beku: 2,
+    tinggi: { 1: 30 }, filter: `A1:${H(KOLOM2.length - 1)}${status.length + 1}` });
 
   const zip = new window.PizZip();
   zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
