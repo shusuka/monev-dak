@@ -1326,7 +1326,12 @@ const store = {
   db: null, fs: null, uid: null,
   cacheHasil: null,
 
-  async init() {
+  /* Satu kali per halaman. Tombol masuk menunggu janji yang sama: bila
+     admin menekan Masuk sebelum Firebase selesai dimuat, mode masih 'lokal'
+     dan panel admin akan membaca data peramban yang kosong. */
+  init() { return this._init || (this._init = this._mulai()); },
+
+  async _mulai() {
     const cfg = window.FIREBASE_CONFIG || {};
     const siap = cfg.apiKey && cfg.projectId;
     const httpish = location.protocol === 'http:' || location.protocol === 'https:';
@@ -2304,6 +2309,7 @@ async function mulaiSesiPeserta(profil, sapaan) {
 
 async function doDaftar(e) {
   e.preventDefault();
+  await store.init();
   const nama  = $('#inNama').value.trim().replace(/\s+/g, ' ');
   const sandi = $('#inSandi').value;
   const err   = $('#loginErr');
@@ -2356,6 +2362,7 @@ async function doDaftar(e) {
 
 async function doMasuk(e) {
   e.preventDefault();
+  await store.init();
   const masukan = $('#mkEmail').value.trim();
   const sandi = $('#mkSandi').value;
   const err   = $('#errMasuk');
@@ -3204,6 +3211,7 @@ function isiAdminTersimpan() {
 
 async function doAdminLogin(e) {
   e.preventDefault();
+  await store.init();
   const email = $('#adEmail').value.trim();
   const pass  = $('#adPass').value;
   const err   = $('#adErr');
