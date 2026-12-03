@@ -2040,9 +2040,13 @@ async function unduh() {
 
     const st = statusRuas(kunci, r.id);
     const b = p.balai || {};
+    const skor = skorRuas(kunci, r);
     status.push([kk.prov || 'Provinsi ' + d.prov, kk.daerah || d.kab, r.kode + ' - ' + r.nama,
       { belum: 'Belum diperiksa', draf: 'Draf', dikirim: 'Dikirim', kembali: 'Dikirim', verif: 'Dikirim' }[st],
       p.status === 'terverifikasi' ? 'Terverifikasi' : p.status === 'dikembalikan' ? 'Dikembalikan' : '',
+      skor.persen, `${skor.dapat} dari ${skor.dari}`,
+      skor.kelompok.map(g => `${g.label} ${g.dapat}/${g.dari}`).join(', '),
+      penyebabPemda(j).join('; '), String(j.kendala || '').trim(),
       KOLOM.filter(c => f[c.k] && (f[c.k].s === 'ubah' || f[c.k].s === 'sudah')).map(c => c.label).join(', '),
       (p.oleh && p.oleh.nama) || '', b.nama || '', b.gelar || '', b.nip ? String(b.nip) : '', p.catatan || '']);
   });
@@ -2052,11 +2056,16 @@ async function unduh() {
     filter: `A5:${H(KK_KEPALA.length - 1)}${urutan.length + 5}` });
 
   /* ── Lembar 2: status verifikasi ── */
-  const KEPALA2 = ['Provinsi', 'Daerah', 'Detail Rincian', 'Status Pemda', 'Status Verifikasi', 'Angka diperbarui pemda',
-                   'Verifikator V1', 'Pejabat Balai', 'Gelar', 'NIP', 'Catatan Verifikator'];
+  /* Progres verifikasi = poin "sesuai" seperti bilah di halaman V1:
+     fisik dan keuangan 100%, PHO, foto, kelengkapan eMon (tanpa justifikasi
+     teknis), dan kesesuaian item. */
+  const KEPALA2 = ['Provinsi', 'Daerah', 'Detail Rincian', 'Status Pemda', 'Status Verifikasi',
+                   'Progres Verifikasi V1 (%)', 'Poin Sesuai', 'Rincian Poin', 'Penyebab Kendala', 'Uraian Kendala',
+                   'Angka diperbarui pemda', 'Verifikator V1', 'Pejabat Balai', 'Gelar', 'NIP', 'Catatan Verifikator'];
+  const KOL_NIP = KEPALA2.indexOf('NIP');
   const baris2 = [{ r: 1, sel: KEPALA2.map((t, c) => kkSel(H(c) + 1, t, 3)) },
-    ...status.map((row, i) => ({ r: i + 2, sel: row.map((v, c) => kkSel(H(c) + (i + 2), v, c === 9 ? 8 : 5)) }))];
-  const lembar2 = kkLembar({ lebar: [20, 20, 38, 15, 16, 24, 20, 26, 14, 22, 34], baris: baris2, gabung: [], beku: 2,
+    ...status.map((row, i) => ({ r: i + 2, sel: row.map((v, c) => kkSel(H(c) + (i + 2), v, c === KOL_NIP || c === 5 || c === 6 ? 8 : 5)) }))];
+  const lembar2 = kkLembar({ lebar: [20, 20, 38, 15, 16, 14, 12, 34, 34, 40, 24, 20, 26, 14, 22, 34], baris: baris2, gabung: [], beku: 2,
     tinggi: { 1: 30 }, filter: `A1:${H(KEPALA2.length - 1)}${status.length + 1}` });
 
   const zip = new window.PizZip();
