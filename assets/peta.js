@@ -616,7 +616,7 @@ function kerangka() {
 
   return `
     <h2 class="mt-9 text-[20px] font-semibold tracking-[-0.01em]">${aman(TEKS.judul)}</h2>
-    <p class="mt-2 max-w-[760px] text-justify text-[14px] leading-[1.7] text-white/60">${aman(TEKS.ket)}</p>
+    <p class="mt-2 text-justify text-[14px] leading-[1.7] text-white/60">${aman(TEKS.ket)}</p>
 
     <div class="mt-6">${kartuRingkas()}</div>
 

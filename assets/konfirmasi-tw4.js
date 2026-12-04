@@ -1218,7 +1218,7 @@ function renderPusat() {
   WADAH.innerHTML = `
     ${MODE_ADMIN ? panelKolam() : `<p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">Verifikator V1 · Triwulan IV</p>
     <h1 class="konf-muncul mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[40px]" style="animation-delay:.05s">Daerah yang Anda verifikasi</h1>`}
-    <p class="konf-muncul mt-3 max-w-[720px] text-justify text-[14.5px] leading-[1.7] text-white/60 [hyphens:auto]" lang="id" style="animation-delay:.08s">
+    <p class="konf-muncul mt-3 text-justify text-[14.5px] leading-[1.7] text-white/60 [hyphens:auto]" lang="id" style="animation-delay:.08s">
       Pemda memeriksa angka eMonitoring per ${TGL_EMON} untuk tiap ruasnya. Tinjau kirimannya, cocokkan foto 0%, 50%, dan 100% dengan eMon,
       isi kesesuaian item dan identitas pejabat balai, lalu verifikasi atau kembalikan dengan catatan.
       Setelah semua ruas sebuah daerah terverifikasi, buka daerahnya untuk menyusun dan menerbitkan berita acara.${!MODE_ADMIN && TUGAS
