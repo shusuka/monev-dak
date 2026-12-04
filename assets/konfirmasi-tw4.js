@@ -1210,7 +1210,7 @@ function renderPusat() {
       ? `<span class="konf-segbar" style="flex:${n[st]};background:rgb(${STATUS[st].rgb} / ${st === 'belum' ? '.25' : '.85'})" title="${STATUS[st].label}: ${n[st]}"></span>` : '').join('') : '';
 
   WADAH.innerHTML = `
-    ${MODE_ADMIN ? panelTugasAdmin() + '<div id="akunPfidPanel" class="mt-4"></div>' : `<p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">Verifikator V1 · Triwulan IV</p>
+    ${MODE_ADMIN ? panelTugasAdmin() + '<div id="akunPfidPanel" class="mt-4"></div>' + (window.BA4 ? '<div id="ba4ResetPanel" class="mt-4"></div>' : '') : `<p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">Verifikator V1 · Triwulan IV</p>
     <h1 class="konf-muncul mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[40px]" style="animation-delay:.05s">Daerah yang Anda verifikasi</h1>`}
     <p class="konf-muncul mt-3 max-w-[720px] text-[14.5px] leading-[1.7] text-white/60" style="animation-delay:.08s">
       Pemda memeriksa angka eMonitoring per ${TGL_EMON} untuk tiap ruasnya. Tinjau kirimannya, cocokkan foto 0%, 50%, dan 100% dengan eMon,
@@ -1290,6 +1290,9 @@ function renderPusat() {
     </div>`;
   /* Admin: daftar akun petugas PFID, dengan sandi sementara (assets/akun-pfid.js). */
   if (MODE_ADMIN && window.AKUN) window.AKUN.isiPanel(el('#akunPfidPanel'), SEMUA_TUGAS || []);
+  /* Admin: reset berita acara TW IV, mis. hasil latihan (assets/berita-acara-tw4.js). */
+  if (MODE_ADMIN && window.BA4 && el('#ba4ResetPanel'))
+    window.BA4.isiPanelReset(el('#ba4ResetPanel'), daftarDaerah().map(x => ({ kunci: x.kunci, kab: x.kab, prov: x.prov })), renderPusat);
 }
 
 function renderDetailPusat() {

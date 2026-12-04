@@ -7,7 +7,7 @@
      → diverifikasi V1 (verifikasiTw4) → disusun dan diterbitkan V1 di sini.
 
    Formatnya dua, dipilih sendiri dari progres akhir seluruh ruas:
-     fisik dan keuangan semua ruas 100%  → assets/ba-tw4-100.docx      (tabel Kesimpulan)
+     fisik semua ruas 100%  → assets/ba-tw4-100.docx      (tabel Kesimpulan)
      ada yang belum   → assets/ba-tw4-masalah.docx  (tabel Permasalahan)
    Kedua template dibangkitkan scripts/build-ba-tw4-template.py dari contoh
    notulensi pusat; isinya penanda docxtemplater.
@@ -130,8 +130,9 @@ function hitung(kunci) {
       verif: c.status(r.id) === 'verif'
     };
   });
-  /* Format 100% hanya bila fisik DAN keuangan seluruh ruas sudah 100%. */
-  const belum100 = ruas.filter(x => x.fisik < 100 || x.keu < 100);
+  /* Format 100% cukup bila progres fisik seluruh ruas sudah 100%;
+     keuangan tidak ikut menentukan. */
+  const belum100 = ruas.filter(x => x.fisik < 100);
   return {
     c, ruas, belum100,
     jenis: ruas.length && !belum100.length ? '100' : 'masalah',
@@ -169,6 +170,20 @@ async function muat(daftar, admin) {
     return;
   }
   await Promise.all(daftar.filter(Boolean).map(async k => { CACHE[k] = await bacaSatu(k); }));
+}
+
+/** Hapus berita acara satu daerah sama sekali (reset admin): statusnya
+    kembali "belum disusun" dan draf berikutnya disusun ulang dari awal. */
+async function hapus(kunci) {
+  if (pakaiFirebase()) {
+    const { doc, deleteDoc } = store.fs;
+    await deleteDoc(doc(store.db, COL, kunci));
+  } else {
+    const L = lokal(); delete L[kunci]; simpanLokal(L);
+  }
+  CACHE[kunci] = null;
+  delete DRAF[kunci]; delete SUMBER[kunci];
+  if (EDITOR === kunci) EDITOR = null;
 }
 
 async function tulis(kunci, isi) {
@@ -259,9 +274,12 @@ const notulisBawaan = kunci => [namaV1(kunci), NOTULIS_2];
 
 /** Salin informasi umum (dan rencana output) BA TW II ke salinan kerja.
     `timpa` = isian TW II menggantikan isi kotak; tanpanya hanya kotak kosong.
+    Pada format daerah bermasalah kolom Keterangan tidak ikut disalin: "Sesuai"
+    dari TW II belum tentu berlaku, jadi V1 mengisinya sendiri.
     Mengembalikan ruas yang cocok. */
 function terapkanTw2(kunci, w, tw2, timpa) {
   const ruas = ctx(kunci).d.ruas;
+  const kolom = hitung(kunci).jenis === 'masalah' ? KOLOM_UMUM.filter(([s]) => s !== 'K') : KOLOM_UMUM;
   const umum2 = (tw2 && tw2.infoUmum) || [];
   const progres2 = (tw2 && tw2.progres) || [];
   const cocok = [];
@@ -270,7 +288,7 @@ function terapkanTw2(kunci, w, tw2, timpa) {
     const lama = r && cocokRuas(r, umum2, ruas.length === 1);
     if (!lama) return;
     cocok.push(u.nama);
-    UMUM.forEach(({ k }) => KOLOM_UMUM.forEach(([s, nm]) => {
+    UMUM.forEach(({ k }) => kolom.forEach(([s]) => {
       const v = String(lama[k + ({ E: 'Eksisting', R: 'Rencana', S: 'Realisasi', K: 'Keterangan' })[s]] || '').trim();
       if (v && (timpa || !String(u[k + s] || '').trim())) u[k + s] = v;
     }));
@@ -626,8 +644,8 @@ function panelPusat(kunci) {
             : status === 'draf' ? chipStatus('draf', 'Draf tersimpan') : chipStatus('belum', 'Belum disusun')}
         </div>
         <p class="mt-1.5 text-[13px] leading-[1.6] text-white/65">${NAMA_FORMAT[jenis]}: ${jenis === '100'
-          ? 'progres fisik dan keuangan seluruh ruas sudah 100%.'
-          : aman(h.belum100.length + ' dari ' + total) + ' ruas belum mencapai fisik dan keuangan 100%.'}
+          ? 'progres fisik seluruh ruas sudah 100%.'
+          : aman(h.belum100.length + ' dari ' + total) + ' ruas belum mencapai fisik 100%.'}
           ${status === 'terbit' ? ' Pemda sudah dapat mengunduhnya.' : semuaVerif
             ? ' Semua ruas sudah terverifikasi, berita acara siap disusun.'
             : ` Terbit setelah semua ruas terverifikasi (${h.terverifikasi}/${total}).`}</p>
@@ -713,10 +731,10 @@ function renderEditor() {
     <div class="mt-3 flex flex-wrap items-center gap-2">
       ${terkunci ? chipStatus('terbit', 'Terbit ' + aman(tanggalPendek(w.terbitAt))) : chipStatus('draf', CACHE[kunci] ? 'Draf tersimpan' : 'Draf baru')}
       <span class="text-[13px] text-white/70">${NAMA_FORMAT[x.jenis]} · ${x.jenis === '100'
-        ? 'fisik dan keuangan seluruh ruas 100%'
+        ? 'fisik seluruh ruas 100%'
         : h.belum100.length > 3
-          ? aman(h.belum100.length + ' dari ' + h.ruas.length) + ' ruas belum fisik dan keuangan 100%'
-          : aman(h.belum100.map(a => a.r.nama + ' (fisik ' + angka(a.fisik) + '%, keuangan ' + angka(a.keu) + '%)').join(', ')) + ' belum 100%'}</span>
+          ? aman(h.belum100.length + ' dari ' + h.ruas.length) + ' ruas belum fisik 100%'
+          : aman(h.belum100.map(a => a.r.nama + ' (fisik ' + angka(a.fisik) + '%)').join(', ')) + ' belum fisik 100%'}</span>
     </div>
     ${terkunci ? `<p class="mt-4 max-w-[720px] rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-[13px] leading-[1.6] text-emerald-100">
       Berita acara ini sudah terbit dan terlihat oleh pemda. Untuk mengubah isinya, tarik kembali ke draf, perbaiki, lalu terbitkan lagi.</p>` : ''}
@@ -926,9 +944,89 @@ async function tarik() {
   }
 }
 
+/* ── reset berita acara (panel admin) ──────────────────────────────
+   Untuk membersihkan berita acara hasil latihan. Dokumennya dihapus, bukan
+   ditarik ke draf, sehingga daerahnya kembali "belum disusun". */
+let RESET = { wadah: null, daftar: [], pilih: new Set(), sibuk: false, buka: false };
+
+function gambarReset() {
+  const { wadah, daftar, pilih, sibuk, buka } = RESET;
+  if (!wadah) return;
+  const ada = daftar.filter(x => CACHE[x.kunci])
+    .map(x => ({ ...x, st: CACHE[x.kunci].status === 'terbit' ? 'terbit' : 'draf' }))
+    .sort((a, b) => (a.st === b.st ? 0 : a.st === 'terbit' ? -1 : 1) || a.prov.localeCompare(b.prov, 'id') || a.kab.localeCompare(b.kab, 'id'));
+  [...pilih].forEach(k => { if (!ada.some(x => x.kunci === k)) pilih.delete(k); });
+  const terbit = ada.filter(x => x.st === 'terbit');
+  const n = pilih.size;
+  wadah.innerHTML = `<section class="glass konf-muncul rounded-3xl p-5 md:p-6" aria-labelledby="ba4ResetJudul">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-[240px] flex-1">
+        <h2 id="ba4ResetJudul" class="text-[16px] font-semibold">Reset berita acara TW IV</h2>
+        <p class="mt-1 max-w-[640px] text-[12.5px] leading-[1.6] text-white/55">${terbit.length} terbit, ${ada.length - terbit.length} draf.
+          Reset menghapus berita acara daerah terpilih: pemda tidak lagi bisa mengunduhnya dan V1 menyusun ulang dari awal. Hasil verifikasi ruas tidak ikut terhapus.</p>
+      </div>
+      ${ada.length ? `<button type="button" onclick="BA4.resetBuka()" aria-expanded="${buka}" aria-controls="ba4ResetIsi"
+        class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">${buka ? 'Tutup' : 'Pilih daerah'}</button>` : ''}
+    </div>
+    ${!ada.length ? '<p class="mt-4 rounded-2xl bg-white/[.04] px-4 py-3 text-[13px] text-white/60">Belum ada berita acara yang tersimpan.</p>'
+    : buka ? `<div id="ba4ResetIsi" class="mt-4">
+      <div class="flex flex-wrap items-center gap-2">
+        ${terbit.length ? `<button type="button" onclick="BA4.resetPilihSemua('terbit')" class="min-h-[40px] rounded-full border border-white/20 px-4 text-[12.5px] font-medium text-white/85 hover:bg-white/10">Pilih semua yang terbit</button>` : ''}
+        <button type="button" onclick="BA4.resetPilihSemua('semua')" class="min-h-[40px] rounded-full border border-white/20 px-4 text-[12.5px] font-medium text-white/85 hover:bg-white/10">Pilih semua</button>
+        ${n ? `<button type="button" onclick="BA4.resetPilihSemua('')" class="min-h-[40px] rounded-full px-4 text-[12.5px] font-medium text-white/65 hover:bg-white/10">Kosongkan pilihan</button>` : ''}
+      </div>
+      <ul class="mt-3 max-h-[360px] divide-y divide-white/[.07] overflow-y-auto rounded-2xl bg-white/[.03]">${ada.map(x => `
+        <li><label class="flex min-h-[44px] cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-white/[.03]">
+          <input type="checkbox" ${pilih.has(x.kunci) ? 'checked' : ''} ${sibuk ? 'disabled' : ''} onchange="BA4.resetCentang('${x.kunci}',this.checked)" class="h-4 w-4 accent-rose-400" />
+          <span class="min-w-0 flex-1 text-[13.5px]"><span class="font-semibold">${aman(x.kab)}</span> <span class="text-white/45">· ${aman(x.prov)}</span></span>
+          ${x.st === 'terbit' ? chipStatus('terbit', 'Terbit ' + aman(tanggalPendek(CACHE[x.kunci].terbitAt))) : chipStatus('draf', 'Draf')}
+        </label></li>`).join('')}</ul>
+      <div class="mt-4 flex justify-end">
+        <button type="button" onclick="BA4.resetJalankan()" ${n && !sibuk ? '' : 'disabled'}
+          class="rounded-full bg-rose-500 px-5 py-2.5 text-[13px] font-semibold text-white transition hover:bg-rose-400 disabled:opacity-40">${sibuk ? 'Mereset…' : 'Reset ' + (n ? n + ' berita acara' : 'terpilih')}</button>
+      </div>
+    </div>` : ''}
+  </section>`;
+}
+
 window.BA4 = {
   muat, statusBa, chip, panelPusat, panelPemda, unduh, pratinjau, tarik,
   simpan,
+
+  /** Panel admin: daftar daerah yang berita acaranya bisa di-reset.
+      `daftar` = [{ kunci, kab, prov }], `selesai` dipanggil setelah reset. */
+  isiPanelReset(wadah, daftar, selesai) {
+    RESET.wadah = wadah; RESET.daftar = daftar || []; RESET.selesai = selesai;
+    gambarReset();
+  },
+  resetBuka() { RESET.buka = !RESET.buka; gambarReset(); },
+  resetCentang(kunci, on) { if (on) RESET.pilih.add(kunci); else RESET.pilih.delete(kunci); gambarReset(); },
+  resetPilihSemua(jenis) {
+    RESET.pilih = new Set(jenis ? RESET.daftar.map(x => x.kunci)
+      .filter(k => CACHE[k] && (jenis === 'semua' || CACHE[k].status === 'terbit')) : []);
+    gambarReset();
+  },
+  async resetJalankan() {
+    const kunci = [...RESET.pilih];
+    if (!kunci.length || RESET.sibuk) return;
+    const terbit = kunci.filter(k => CACHE[k] && CACHE[k].status === 'terbit').length;
+    if (!confirm(`Reset ${kunci.length} berita acara${terbit ? ` (${terbit} sudah terbit)` : ''}?\n\n`
+      + 'Berita acaranya dihapus dan tidak bisa dikembalikan. Pemda tidak lagi dapat mengunduhnya, dan V1 perlu menyusun ulang.')) return;
+    RESET.sibuk = true;
+    gambarReset();
+    const gagal = [];
+    for (const k of kunci) {
+      try { await hapus(k); RESET.pilih.delete(k); }
+      catch (e) {
+        console.error('[MonevDAK] berita acara gagal di-reset:', k, e);
+        gagal.push(((RESET.daftar.find(x => x.kunci === k) || {}).kab || k) + (e && e.code === 'permission-denied' ? ' (ditolak basis data)' : ''));
+      }
+    }
+    RESET.sibuk = false;
+    toast(gagal.length ? 'Sebagian gagal di-reset: ' + gagal.join(', ')
+      : kunci.length + ' berita acara di-reset. Daerahnya kembali belum disusun.');
+    if (typeof RESET.selesai === 'function') RESET.selesai(); else gambarReset();
+  },
 
   /** Buka editor satu daerah di wadah halaman konfirmasi. */
   async buka(kunci) {
@@ -1053,7 +1151,10 @@ window.BA4 = {
   /** Editor sedang terbuka untuk daerah ini (dipakai saat halaman digambar ulang). */
   terbuka: () => EDITOR,
 
-  reset() { CACHE = {}; DRAF = {}; SUMBER = {}; EDITOR = null; SIBUK = ''; }
+  reset() {
+    CACHE = {}; DRAF = {}; SUMBER = {}; EDITOR = null; SIBUK = '';
+    RESET = { wadah: null, daftar: [], pilih: new Set(), sibuk: false, buka: false };
+  }
 };
 
 })();
