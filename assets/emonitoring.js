@@ -1091,12 +1091,12 @@ function render() {
 
   wadah.innerHTML = `${GAYA}
 
-  <p class="mt-7 max-w-[820px] text-[14px] leading-[1.7] text-white/60">
+  <p class="mt-7 text-justify text-[14px] leading-[1.7] text-white/60">
     Progres pelaporan tiap pemda di aplikasi eMonitoring — angka yang lebih aktual daripada
     berita acara, karena diambil langsung dari aplikasinya. Datanya diunggah admin secara
     berkala; tombol Kontak membuka WhatsApp dengan pesan penagihan yang sudah terisi sendiri.
     ${tanggal ? 'Data terakhir per <span class="text-white/80">' + aman(tanggalIndo(tanggal)) + '</span>.' : ''}
-    <span class="mt-2 block text-[13px] text-white/45">
+    <span class="mt-2 block text-justify text-[13px] text-white/45">
       Perlu ditagih atau tidak dihitung dari tanggal progres terakhir tiap daerah dibanding
       tenggat pelaporan triwulanan — tanggal ${TANGGAL_TENGGAT} April, Juli, Oktober, dan Januari,
       bergeser ke Senin bila jatuh di akhir pekan. Bukan dari besar kecilnya persen.
