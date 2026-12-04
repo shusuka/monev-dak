@@ -2400,6 +2400,19 @@ window.KONF = {
     return { tugas: SEMUA_TUGAS || [] };
   },
 
+  /** Angka akhir tiap ruas satu daerah: perbaikan pemda yang dikirim bila
+      ada, selain itu eMon. `at` = waktu kiriman pemda terakhir (ms) atau 0. */
+  angkaAkhir(kunci) {
+    const d = DATA[kunci];
+    if (!d) return null;
+    const ruas = d.ruas.map(r => {
+      const j = jawabanPemda(kunci, r.id);
+      return { id: r.id, pagu: Number(r.pagu) || 0, fisik: nilaiPemda(j, r, 'fisik'), keu: nilaiPemda(j, r, 'keu'),
+               at: (j && j.status === 'dikirim' && Number(j.dikirimAt)) || 0 };
+    });
+    return { prov: d.prov, kab: d.kab, ruas, at: Math.max(0, ...ruas.map(x => x.at)) };
+  },
+
   /** Ringkasan untuk kartu di dashboard pemda. `paksa` membaca ulang dari
       server, supaya verifikasi V1 yang baru masuk ikut terhitung. */
   async ringkasSaya(paksa) {

@@ -1136,6 +1136,7 @@ function render() {
     <div class="ml-auto flex flex-wrap gap-2">
       <button id="emPesan" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white/80 transition hover:bg-white/10">Format pesan</button>
       <button id="emMuat" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white/80 transition hover:bg-white/10">Muat ulang</button>
+      ${window.DATA_TW4 && window.KONF && window.KONF.angkaAkhir ? `<button id="emTw4" ${SIBUK ? 'disabled' : ''} title="Isi fisik dan keuangan dari data konfirmasi TW IV: eMon ${aman(window.TGL_EMON_TW4 || '')} ditambah perbaikan pemda" class="rounded-full border border-orange-300/50 px-5 py-2.5 text-[13px] font-semibold text-orange-100 transition hover:bg-orange-400/15 disabled:opacity-50">${SIBUK === 'tw4' ? 'Menyinkronkan…' : 'Ambil dari data TW IV'}</button>` : ''}
       <button id="emUnggah" class="cta-glow rounded-full bg-white px-5 py-2.5 text-[13px] font-medium text-black transition">Unggah data eMonitoring</button>
     </div>
   </div>
@@ -1179,6 +1180,7 @@ function render() {
   };
   el('#emPesan').onclick = bukaFormatPesan;
   el('#emUnggah').onclick = bukaUnggah;
+  if (el('#emTw4')) el('#emTw4').onclick = sinkronTw4;
   el('#emMuat').onclick = async () => {
     await muat(true);
     render();
@@ -1533,6 +1535,65 @@ function renderUnggah() {
   if (ganti) ganti.onchange = e => { GANTI = e.target.checked; };
   el('#emUpSimpan').disabled = SIBUK || !cocok.length;
   el('#emUpSimpan').textContent = SIBUK ? 'Menyimpan…' : `Simpan ${cocok.length} daerah`;
+}
+
+/* ── sinkron dari data TW IV ───────────────────────────────────────
+   Angka TW IV (assets/data-tw4.js, tarikan eMon) yang sudah diperiksa
+   pemda di menu konfirmasi lebih baru daripada unggahan manual. Tombol ini
+   menyalinnya ke sini: per daerah, fisik dan keuangan dirata-rata dengan
+   bobot pagu tiap ruas. Kontak yang tersimpan tidak disentuh. */
+const BULAN_ID = ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+function isoDariTeks(t) {
+  const m = /(\d{1,2})\s+([a-z]+)\s+(\d{4})/i.exec(String(t || ''));
+  const b = m ? BULAN_ID.indexOf(m[2].toLowerCase()) : -1;
+  return b < 0 ? '' : `${m[3]}-${String(b + 1).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+}
+const isoDariMs = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+async function sinkronTw4() {
+  if (SIBUK) return;
+  if (!confirm('Ambil fisik dan keuangan dari data TW IV?\n\nSumbernya tarikan eMon ' + (window.TGL_EMON_TW4 || '')
+    + ', ditambah perbaikan angka yang dikirim pemda di menu konfirmasi. Angka unggahan sebelumnya untuk daerah yang sama diganti; nama dan nomor kontak tetap.')) return;
+  SIBUK = 'tw4';
+  render();
+  try {
+    await window.KONF.siapkanAdmin(true);
+    const tglEmon = isoDariTeks(window.TGL_EMON_TW4) || isoHariIni();
+    const baru = {};
+    let diperbaiki = 0;
+    const lepas = [];
+    Object.keys(window.DATA_TW4 || {}).forEach(k => {
+      const a = window.KONF.angkaAkhir(k);
+      if (!a || !a.ruas.length) return;
+      const d = cocokkanDaerah(/^kota\b/i.test(a.kab) ? a.kab : 'Kabupaten ' + a.kab);
+      if (!d) { lepas.push(a.kab); return; }
+      const pagu = a.ruas.reduce((t, x) => t + x.pagu, 0);
+      const rata = f => pagu ? a.ruas.reduce((t, x) => t + x[f] * x.pagu, 0) / pagu
+        : a.ruas.reduce((t, x) => t + x[f], 0) / a.ruas.length;
+      const tgl = a.at ? isoDariMs(a.at) : '';
+      if (a.at) diperbaiki++;
+      baru[d.kunci] = {
+        kunciDaerah: d.kunci, prov: d.prov, kab: d.kab,
+        fisik: Math.round(rata('fisik') * 100) / 100,
+        keuangan: Math.round(rata('keu') * 100) / 100,
+        tanggalData: tgl > tglEmon ? tgl : tglEmon,
+        paket: a.ruas.length, dana: pagu,
+        dariBerkas: 'Data TW IV (eMon ' + (window.TGL_EMON_TW4 || '') + ' + konfirmasi pemda)'
+      };
+    });
+    await simpan(baru, false);
+    SIBUK = false;
+    render();
+    toast(Object.keys(baru).length + ' daerah diperbarui dari data TW IV'
+      + (diperbaiki ? ', ' + diperbaiki + ' memakai perbaikan pemda' : '') + '.'
+      + (lepas.length ? ' Tidak cocok: ' + lepas.join(', ') + '.' : ''));
+  } catch (e) {
+    console.error('[MonevDAK] sinkron TW IV gagal:', e);
+    SIBUK = false;
+    render();
+    toast('Gagal mengambil data TW IV: ' + (e.code === 'permission-denied'
+      ? 'basis data menolak. Tempel ulang firestore.rules di Firebase Console.' : (e.code || e.message)));
+  }
 }
 
 async function simpanUnggahan() {
