@@ -88,6 +88,7 @@ let SEBELUM = {};       // kunci → dokumen verifikasi TW III
 let DIMUAT = {};        // kunci → true, atau '*' untuk seluruh koleksi
 let BUKA = new Set();   // id ruas yang kartunya terbuka
 let EDIT = {};          // salinan kerja jawaban pemda per ruas, belum disimpan
+let V1_PILIH = '';      // admin: email V1 yang dipilih di saringan, '' = semua
 let PUTUS = {};         // salinan kerja putusan verifikator per ruas
 let BALAI = {};         // kunci → salinan kerja identitas pejabat balai
 let PILIH = null;       // kunci daerah yang sedang ditinjau
@@ -1163,8 +1164,13 @@ async function hapusDataDaerah() {
 /* ═══════════════════════════════════════════════════════════════
    5. PUSAT — meninjau dan memverifikasi
    ═══════════════════════════════════════════════════════════════ */
+/** Penugasan V1 yang dipilih admin pada saringan verifikator, atau null. */
+const tugasTerpilih = () => (MODE_ADMIN && V1_PILIH && (SEMUA_TUGAS || []).find(t => t.email === V1_PILIH)) || null;
+
 function daftarDaerah() {
-  return daerahTugas().map(kunci => [kunci, DATA[kunci]]).map(([kunci, d]) => {
+  const t = tugasTerpilih();
+  const daftar = t ? daerahTugas().filter(k => (t.daerah || []).includes(k)) : daerahTugas();
+  return daftar.map(kunci => [kunci, DATA[kunci]]).map(([kunci, d]) => {
     const n = hitungDaerah(kunci);
     return { kunci, prov: d.prov, kab: d.kab, n, st: statusDaerah(n) };
   });
@@ -1210,9 +1216,9 @@ function renderPusat() {
       ? `<span class="konf-segbar" style="flex:${n[st]};background:rgb(${STATUS[st].rgb} / ${st === 'belum' ? '.25' : '.85'})" title="${STATUS[st].label}: ${n[st]}"></span>` : '').join('') : '';
 
   WADAH.innerHTML = `
-    ${MODE_ADMIN ? panelTugasAdmin() + '<div id="akunPfidPanel" class="mt-4"></div>' + (window.BA4 ? '<div id="ba4ResetPanel" class="mt-4"></div>' : '') : `<p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">Verifikator V1 · Triwulan IV</p>
+    ${MODE_ADMIN ? panelKolam() : `<p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">Verifikator V1 · Triwulan IV</p>
     <h1 class="konf-muncul mt-3 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[40px]" style="animation-delay:.05s">Daerah yang Anda verifikasi</h1>`}
-    <p class="konf-muncul mt-3 max-w-[720px] text-[14.5px] leading-[1.7] text-white/60" style="animation-delay:.08s">
+    <p class="konf-muncul mt-3 max-w-[720px] text-justify text-[14.5px] leading-[1.7] text-white/60 [hyphens:auto]" lang="id" style="animation-delay:.08s">
       Pemda memeriksa angka eMonitoring per ${TGL_EMON} untuk tiap ruasnya. Tinjau kirimannya, cocokkan foto 0%, 50%, dan 100% dengan eMon,
       isi kesesuaian item dan identitas pejabat balai, lalu verifikasi atau kembalikan dengan catatan.
       Setelah semua ruas sebuah daerah terverifikasi, buka daerahnya untuk menyusun dan menerbitkan berita acara.${!MODE_ADMIN && TUGAS
@@ -1226,6 +1232,9 @@ function renderPusat() {
     </div>
 
     <div class="mt-8 flex flex-wrap items-center gap-3">
+      ${MODE_ADMIN && (SEMUA_TUGAS || []).length ? `<select onchange="KONF.pilihV1(this.value)" aria-label="Saring verifikator V1" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
+        <option value="">Semua verifikator V1</option>${(SEMUA_TUGAS || []).map(t => `<option value="${aman(t.email)}" ${V1_PILIH === t.email ? 'selected' : ''}>${aman(t.nama || t.email)}</option>`).join('')}
+      </select>` : ''}
       <select onchange="KONF.saring('prov',this.value)" aria-label="Saring provinsi" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
         <option value="">Semua provinsi</option>${prov.map(p => `<option ${SARING.prov === p ? 'selected' : ''}>${aman(p)}</option>`).join('')}
       </select>
@@ -1288,11 +1297,7 @@ function renderPusat() {
       }).join('')
       : '<p class="glass rounded-3xl px-6 py-10 text-center text-[14px] text-white/55">Tidak ada daerah yang cocok dengan saringan.</p>'}
     </div>`;
-  /* Admin: daftar akun petugas PFID, dengan sandi sementara (assets/akun-pfid.js). */
-  if (MODE_ADMIN && window.AKUN) window.AKUN.isiPanel(el('#akunPfidPanel'), SEMUA_TUGAS || []);
-  /* Admin: reset berita acara TW IV, mis. hasil latihan (assets/berita-acara-tw4.js). */
-  if (MODE_ADMIN && window.BA4 && el('#ba4ResetPanel'))
-    window.BA4.isiPanelReset(el('#ba4ResetPanel'), daftarDaerah().map(x => ({ kunci: x.kunci, kab: x.kab, prov: x.prov })), renderPusat);
+  if (MODE_ADMIN) requestAnimationFrame(() => els('.kolam-perenang').forEach(x => { x.style.left = x.dataset.ke; }));
 }
 
 function renderDetailPusat() {
@@ -1574,6 +1579,84 @@ const ringkasProvinsi = daerah => {
     }).join(', ');
 };
 
+/* ── Admin: progres verifikasi tiap V1 ─────────────────────────────
+   Satu daerah dianggap selesai bila berita acara TW IV-nya sudah terbit.
+   Tiap V1 digambar sebagai lintasan kolam renang; perenangnya maju sejauh
+   persentase daerah yang beritanya sudah terbit. */
+function progresV1(daerah) {
+  const ba = k => (window.BA4 ? window.BA4.statusBa(k) : '');
+  const daftar = (daerah || []).filter(k => DATA[k]);
+  const ruas = daftar.reduce((a, k) => { const n = hitungDaerah(k); a.total += n.total; a.verif += n.verif; return a; }, { total: 0, verif: 0 });
+  const terbit = daftar.filter(k => ba(k) === 'terbit').length;
+  return { daerah: daftar.length, terbit, ruas, persen: daftar.length ? Math.round(terbit / daftar.length * 100) : 0 };
+}
+
+const PERENANG = `<svg viewBox="0 0 64 28" aria-hidden="true" class="kolam-badan">
+  <ellipse cx="30" cy="16" rx="17" ry="4.2" fill="currentColor" opacity=".9"/>
+  <path class="kolam-kaki" d="M13 16 L3 13 M13 16 L4 20" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+  <path class="kolam-lengan" d="M40 14 q8 -12 17 -3" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="51" cy="14" r="5.2" fill="#fde68a"/>
+  <path d="M46.5 11.5 a5.2 5.2 0 0 1 9.4 -1" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+
+function lintasan(label, sub, p, aktif, email, i) {
+  const warna = AKSEN[i % AKSEN.length];
+  return `<button type="button" ${email != null ? `onclick="KONF.pilihV1('${aman(email)}')"` : 'disabled'} aria-pressed="${aktif}"
+      class="kolam-lintas group grid w-full grid-cols-1 items-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-left sm:grid-cols-[180px,minmax(0,1fr),88px] ${aktif ? 'bg-white/[.07]' : 'hover:bg-white/[.04]'}">
+    <span class="min-w-0">
+      <span class="block truncate text-[13.5px] font-semibold">${aman(label)}</span>
+      <span class="block text-[11.5px] text-white/50">${sub}</span>
+    </span>
+    <span class="kolam-air relative h-12 overflow-hidden rounded-xl">
+      <span class="kolam-ombak"></span>
+      <span class="kolam-finis" aria-hidden="true"></span>
+      <span class="kolam-perenang" data-ke="calc((100% - 78px) * ${p.persen / 100})" style="--warna:${warna};animation-delay:-${(i * 0.37).toFixed(2)}s">${PERENANG}</span>
+    </span>
+    <span class="text-right text-[18px] font-semibold tabular-nums" style="color:rgb(${warna})">${p.persen}%</span>
+  </button>`;
+}
+
+function panelKolam() {
+  const tugas = SEMUA_TUGAS || [];
+  const semua = progresV1(Object.keys(DATA));
+  const sub = p => `${p.terbit}/${p.daerah} daerah BA terbit · ${p.ruas.verif}/${p.ruas.total} ruas`;
+  return `<section class="glass konf-muncul overflow-hidden rounded-3xl" aria-labelledby="kolamJudul">
+    <div class="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 md:px-6">
+      <div class="min-w-[240px] flex-1">
+        <h2 id="kolamJudul" class="text-[16px] font-semibold">Progres verifikasi V1 · TW IV</h2>
+        <p class="mt-1 max-w-[640px] text-[12.5px] leading-[1.6] text-white/55">Daerah dihitung selesai bila berita acaranya sudah terbit. Klik satu lintasan untuk menyaring daftar daerah ke verifikator itu.</p>
+      </div>
+      <div class="text-right">
+        <p class="text-[30px] font-semibold leading-none tabular-nums text-emerald-300">${semua.persen}%</p>
+        <p class="mt-1 text-[12px] text-white/55">${semua.terbit}/${semua.daerah} daerah, seluruh V1</p>
+      </div>
+    </div>
+    <div class="mt-4 divide-y divide-white/[.06] border-t border-white/[.07]">
+      ${lintasan('Seluruh V1', sub(semua), semua, !V1_PILIH, tugas.length ? '' : null, 0)}
+      ${tugas.map((t, i) => lintasan(t.nama || t.email, sub(progresV1(t.daerah)), progresV1(t.daerah), V1_PILIH === t.email, t.email, i + 1)).join('')}
+    </div>
+    ${!tugas.length ? '<p class="px-5 py-4 text-[13px] text-white/55 md:px-6">Belum ada verifikator. Atur penugasannya di tab Admin Setting.</p>' : ''}
+  </section>`;
+}
+
+/* ── Admin Setting: penugasan V1, akun PFID, reset berita acara ──── */
+function gambarSetting() {
+  const w = el('#adSetting');
+  if (!w || !MODE_ADMIN) return;
+  w.innerHTML = panelTugasAdmin()
+    + '<div id="akunPfidPanel" class="mt-4"></div>'
+    + (window.BA4 ? '<div id="ba4ResetPanel" class="mt-4"></div>' : '');
+  if (window.AKUN) window.AKUN.isiPanel(el('#akunPfidPanel'), SEMUA_TUGAS || []);
+  if (window.BA4) window.BA4.isiPanelReset(el('#ba4ResetPanel'),
+    Object.keys(DATA).map(k => ({ kunci: k, kab: DATA[k].kab, prov: DATA[k].prov })), gambarUlangAdmin);
+}
+
+/** Setelah penugasan atau berita acara berubah: tab setting dan daftar daerah. */
+function gambarUlangAdmin() {
+  gambarSetting();
+  if (WADAH) renderPusat();
+}
+
 function panelTugasAdmin() {
   const daftar = SEMUA_TUGAS || [];
   const tertugas = new Set(daftar.flatMap(t => t.daerah || []));
@@ -1720,7 +1803,7 @@ async function terapkanJadwal() {
       await semuaTugas(true);
       tutup();
       toast(`Jadwal desk diterapkan: ${r.terjadwal.size} daerah.`);
-      renderPusat();
+      gambarUlangAdmin();
     } catch (ex) {
       tombol.disabled = false; tombol.textContent = 'Terapkan';
       galat.textContent = 'Gagal menyimpan: ' + (ex.code || ex.message) + '. Sebagian penugasan mungkin sudah tersimpan; coba terapkan lagi.';
@@ -1854,7 +1937,7 @@ async function ubahTugas(email) {
       await semuaTugas(true);
       tutup();
       toast('Penugasan ' + nama + ' tersimpan.');
-      renderPusat();
+      gambarUlangAdmin();
     } catch (e) {
       console.error('[MonevDAK] penugasan gagal disimpan:', e);
       tombol.disabled = false; tombol.textContent = 'Simpan penugasan';
@@ -1879,7 +1962,7 @@ async function hapusTugas(email) {
     await tulisTugas(email, null);
     await semuaTugas(true);
     toast('Penugasan dihapus.');
-    renderPusat();
+    gambarUlangAdmin();
   } catch (e) {
     toast('Gagal menghapus: ' + (e.code || e.message));
   }
@@ -2283,6 +2366,40 @@ window.KONF = {
     catch (e) { console.error(e); gambarGalat(e); }
   },
 
+  /** Tab "Admin Setting" di panel admin. */
+  async renderSetting(paksa) {
+    MODE_ADMIN = true;
+    if (!WADAH) WADAH = el('#adKonf');
+    const w = el('#adSetting');
+    if (!w) return;
+    w.innerHTML = '<div class="glass konf-kerangka h-40 rounded-3xl"></div>';
+    try {
+      await muatSemua(paksa);
+      try { await semuaTugas(paksa); } catch (e) { console.warn('[MonevDAK] penugasan V1 tak terbaca:', e); SEMUA_TUGAS = []; }
+      await muatBa(Object.keys(DATA), true);
+      gambarSetting();
+    } catch (e) {
+      console.error(e);
+      w.innerHTML = `<p class="rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-100">Data belum dapat dibaca: ${aman(e.code || e.message)}</p>`;
+    }
+  },
+
+  /** Saringan verifikator V1 pada daftar daerah admin. */
+  pilihV1(email) {
+    V1_PILIH = email || '';
+    PILIH = null; BUKA = new Set();
+    renderPusat();
+  },
+
+  /** Muat data TW IV untuk tab Berita Acara admin (dibaca berita-acara-tw4.js). */
+  async siapkanAdmin(paksa) {
+    MODE_ADMIN = true;
+    await muatSemua(paksa);
+    try { await semuaTugas(paksa); } catch (e) { SEMUA_TUGAS = []; }
+    await muatBa(Object.keys(DATA), true);
+    return { tugas: SEMUA_TUGAS || [] };
+  },
+
   /** Ringkasan untuk kartu di dashboard pemda. `paksa` membaca ulang dari
       server, supaya verifikasi V1 yang baru masuk ikut terhitung. */
   async ringkasSaya(paksa) {
@@ -2300,7 +2417,7 @@ window.KONF = {
   reset() {
     KONF = {}; VERIF = {}; SEBELUM = {}; DIMUAT = {}; BUKA = new Set(); EDIT = {}; PUTUS = {}; BALAI = {};
     PILIH = null; SARING = { prov: '', status: '', cari: '' }; SIBUK = ''; PROV_BUKA = new Set();
-    TUGAS = undefined; SEMUA_TUGAS = null;
+    TUGAS = undefined; SEMUA_TUGAS = null; V1_PILIH = '';
     if (window.BA4) window.BA4.reset();
   },
 
@@ -2315,7 +2432,7 @@ window.KONF = {
   async lepasTugas(email) {
     await tulisTugas(email, null);
     await semuaTugas(true);
-    renderPusat();
+    gambarUlangAdmin();
   },
   ketikBalai(k, v) { if (PILIH) salinanBalai(PILIH)[k] = v; },
   cekFoto(id, i, v) {

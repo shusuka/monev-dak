@@ -120,6 +120,14 @@ let BENTUK  = new Map();  // kunci → { path, titik }
 let DASAR   = null;       // viewBox awal
 let VB      = null;       // viewBox sekarang
 let WADAH   = null;
+/* Teks yang berbeda antara arsip TW II dan berita acara TW IV. */
+const TEKS_BAWAAN = {
+  judul: 'Sebaran progres DAK Fisik Bidang Jalan',
+  ket: 'Setiap kabupaten/kota penerima DAK diwarnai menurut progres pada berita acara terakhirnya — merah untuk yang paling tertinggal, hijau untuk yang hampir tuntas. Klik satu daerah untuk melihat progres fisik, keuangan, jumlah paket, dan anggarannya, lalu buka berita acaranya.',
+  rapat: 'Rapat ',
+  tanpaBa: 'Belum ada berita acara untuk daerah ini.'
+};
+let TEKS = TEKS_BAWAAN;
 
 const METRIK_LABEL = { fisik: 'Progres fisik', keuangan: 'Progres keuangan' };
 
@@ -508,7 +516,7 @@ function renderInfo() {
         <div class="min-w-0">
           <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/45">${aman(prov)}</p>
           <h3 class="mt-1.5 text-[19px] font-semibold leading-tight">${aman(nama)}</h3>
-          <p class="mt-1 text-[11.5px] text-white/45">Rapat ${aman(r.tanggalTeks || '—')}${r.penyusun ? ' · ' + aman(r.penyusun) : ''}</p>
+          <p class="mt-1 text-[11.5px] text-white/45">${aman(TEKS.rapat)}${aman(r.tanggalTeks || '—')}${r.penyusun ? ' · ' + aman(r.penyusun) : ''}</p>
         </div>
         <button data-peta-tutup aria-label="Tutup" class="-mr-1 -mt-1 shrink-0 rounded-full p-1.5 text-white/45 transition hover:bg-white/10 hover:text-white">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-4 w-4"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -527,10 +535,11 @@ function renderInfo() {
       ${r.realisasi != null ? `<p class="mt-2 text-[11.5px] text-white/45">Realisasi kontrak ${aman(teksRupiah(r.realisasi))}${r.anggaran ? ' · ' + teksPersen(r.realisasi / r.anggaran * 100) + ' dari pagu' : ''}</p>` : ''}
       ${r.anggaran != null ? `<p class="mt-1 text-[11px] text-white/35">Nilai kontrak seluruh ruas: ${aman(teksRupiah(r.anggaran, true))}</p>` : ''}
 
+      ${r.tanpaBa ? `<p class="mt-5 rounded-2xl border border-amber-400/30 bg-amber-400/[.08] px-4 py-3 text-[12.5px] leading-[1.6] text-amber-100/80">${aman(TEKS.tanpaBa)}</p>` : `
       <div class="mt-5 flex flex-wrap gap-2">
         <button data-peta-detail="${aman(r.id)}" class="cta-glow rounded-full bg-white px-4 py-2 text-[12.5px] font-medium text-black">Lihat berita acara</button>
         <button data-peta-unduh="${aman(r.id)}" class="rounded-full border border-white/20 px-4 py-2 text-[12.5px] font-medium text-white/80 transition hover:bg-white/10">Unduh Word</button>
-      </div>
+      </div>`}
 
       ${sisa > 0 ? `
       <div class="mt-4 border-t border-white/10 pt-3">
@@ -606,12 +615,8 @@ function kerangka() {
     </button>`;
 
   return `
-    <h2 class="mt-9 text-[20px] font-semibold tracking-[-0.01em]">Sebaran progres DAK Fisik Bidang Jalan</h2>
-    <p class="mt-2 max-w-[760px] text-[14px] leading-[1.7] text-white/60">
-      Setiap kabupaten/kota penerima DAK diwarnai menurut progres pada berita acara terakhirnya —
-      merah untuk yang paling tertinggal, hijau untuk yang hampir tuntas. Klik satu daerah untuk
-      melihat progres fisik, keuangan, jumlah paket, dan anggarannya, lalu buka berita acaranya.
-    </p>
+    <h2 class="mt-9 text-[20px] font-semibold tracking-[-0.01em]">${aman(TEKS.judul)}</h2>
+    <p class="mt-2 max-w-[760px] text-justify text-[14px] leading-[1.7] text-white/60">${aman(TEKS.ket)}</p>
 
     <div class="mt-6">${kartuRingkas()}</div>
 
@@ -670,7 +675,8 @@ window.PETA_DAK = {
       `rekaman` — arsip berita acara, urut dari yang terbaru.
       `kunciDari` — cara mengambil kunci daerah dari satu rekaman.
       `aksi` — { lihat(id), unduh(id) } untuk tombol pada panel keterangan. */
-  async render(wadah, { rekaman, kunciDari, aksi }) {
+  async render(wadah, { rekaman, kunciDari, aksi, teks, ringkasan }) {
+    TEKS = Object.assign({}, TEKS_BAWAAN, teks || {});
     if (!wadah) return;
     if (!window.PETA_GEO) {
       wadah.innerHTML = `<div class="glass mt-9 flex h-[220px] items-center justify-center rounded-3xl text-[13px] text-white/45">Memuat peta wilayah…</div>`;
@@ -692,7 +698,7 @@ window.PETA_DAK = {
       const ringkas = { tanggalTeks: r.tanggalTeks, tanggalIso: r.tanggalIso, penyusun: r.penyusun, id: r.id };
       const lama = DATA.get(kunci);
       if (lama) { lama.riwayat.push(ringkas); return; }
-      DATA.set(kunci, Object.assign(window.PETA_DAK.ringkas(r), ringkas, { riwayat: [ringkas] }));
+      DATA.set(kunci, Object.assign((ringkasan || window.PETA_DAK.ringkas)(r), { tanpaBa: !!r.tanpaBa }, ringkas, { riwayat: [ringkas] }));
     });
 
     DETAIL = aksi;

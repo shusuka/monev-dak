@@ -989,9 +989,141 @@ function gambarReset() {
   </section>`;
 }
 
+/* ── tab Berita Acara di panel admin, TW IV ─────────────────────────
+   Peta dan daftar seluruh daerah dari data yang tersimpan di basis data:
+   angka akhir konfirmasi pemda (atau eMon) untuk yang belum terbit, angka
+   yang dibekukan untuk yang sudah terbit. Setiap kali V1 menerbitkan berita
+   acara, daerahnya muncul di sini begitu tab dibuka atau dimuat ulang. */
+let TAB = { peta: null, daftar: null, cari: '', status: '', v1: '' };
+
+/** Angka satu daerah untuk peta dan daftar. */
+function ringkasDaerah(kunci) {
+  const dok = CACHE[kunci];
+  const h = hitung(kunci);
+  const beku = dok && dok.status === 'terbit' && dok.beku && Array.isArray(dok.progres) ? dok.progres : null;
+  const progres = h.ruas.map(a => {
+    const b = beku && beku.find(x => x.id === a.r.id);
+    return { fisik: b ? Number(b.fisik) : a.fisik, keu: b ? Number(b.keu) : a.keu, kontrak: Number(a.r.e.kontrak) || 0, real: Number(a.r.e.real) || 0 };
+  });
+  const rata = k => progres.length ? progres.reduce((t, x) => t + (Number(x[k]) || 0), 0) / progres.length : null;
+  const v1 = window.KONF.v1Daerah ? window.KONF.v1Daerah(kunci) : null;
+  return {
+    kunci, kab: h.c.d.kab, prov: h.c.d.prov,
+    status: statusBa(kunci) || 'belum',
+    jenis: dok && dok.status === 'terbit' && dok.jenis ? dok.jenis : h.jenis,
+    fisik: rata('fisik'), keu: rata('keu'), paket: progres.length,
+    kontrak: progres.reduce((t, x) => t + x.kontrak, 0), real: progres.reduce((t, x) => t + x.real, 0),
+    v1: (v1 && (v1.nama || v1.email)) || '', v1Email: (v1 && v1.email) || '',
+    terbitAt: dok && dok.terbitAt, oleh: dok && dok.terbitOleh && dok.terbitOleh.nama,
+    terverifikasi: h.terverifikasi, ruas: h.ruas.length
+  };
+}
+
+const LABEL_ST = { terbit: 'Terbit', draf: 'Draf', siap: 'Siap disusun', belum: 'Belum disusun' };
+
+function gambarPetaTab(semua) {
+  if (!TAB.peta || !window.PETA_DAK) return;
+  window.PETA_DAK.render(TAB.peta, {
+    rekaman: semua.map(x => ({ ...x, id: x.kunci, tanpaBa: x.status !== 'terbit' && x.status !== 'draf',
+      tanggalTeks: x.status === 'terbit' ? 'terbit ' + tanggalPendek(x.terbitAt) : (LABEL_ST[x.status] || '').toLowerCase(),
+      penyusun: x.v1 ? 'V1 ' + x.v1 : '' })),
+    kunciDari: x => x.kunci,
+    ringkasan: x => ({ id: x.kunci, fisik: x.fisik, keuangan: x.keu, paket: x.paket, anggaran: x.kontrak || null, realisasi: x.real || null }),
+    teks: {
+      judul: 'Sebaran progres DAK Fisik Bidang Jalan · TW IV',
+      ket: 'Angka diambil dari data terakhir yang tersimpan di basis data: perbaikan pemda pada konfirmasi bila ada, selain itu eMon, dan angka yang dibekukan saat berita acara terbit. Klik satu daerah untuk melihat progres, nilai kontrak, dan berita acara TW IV yang disusun V1.',
+      rapat: 'Berita acara ',
+      tanpaBa: 'Berita acara TW IV daerah ini belum disusun V1.'
+    },
+    aksi: { lihat: k => pratinjau(k), unduh: k => unduh(k) }
+  });
+}
+
+function gambarDaftarTab() {
+  const w = TAB.daftar;
+  if (!w) return;
+  const semua = Object.keys(window.DATA_TW4 || {}).map(ringkasDaerah);
+  const hitungSt = st => semua.filter(x => x.status === st).length;
+  const q = TAB.cari.trim().toLowerCase();
+  const v1s = [...new Set(semua.map(x => x.v1).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
+  const urut = { terbit: 0, draf: 1, siap: 2, belum: 3 };
+  const tampil = semua
+    .filter(x => (!TAB.status || x.status === TAB.status) && (!TAB.v1 || x.v1 === TAB.v1)
+      && (!q || (x.kab + ' ' + x.prov + ' ' + x.v1).toLowerCase().includes(q)))
+    .sort((a, b) => urut[a.status] - urut[b.status] || (b.terbitAt || 0) - (a.terbitAt || 0) || a.kab.localeCompare(b.kab, 'id'));
+  const kartu = (n, label, rgb) => `<div class="glass rounded-3xl p-5">
+      <p class="text-[28px] font-semibold tabular-nums leading-none" style="color:rgb(${rgb})">${n}</p>
+      <p class="mt-2 text-[12.5px] text-white/55">${label}</p></div>`;
+  const persen = v => v == null ? '-' : angka(v) + '%';
+  const sel = 'glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink';
+  w.innerHTML = `
+    <h2 class="mt-10 text-[20px] font-semibold tracking-[-0.01em]">Berita acara TW IV per daerah</h2>
+    <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      ${kartu(hitungSt('terbit') + '<span class="text-[15px] text-white/40">/' + semua.length + '</span>', 'Berita acara terbit', RGB.terbit)}
+      ${kartu(hitungSt('draf'), 'Masih draf', RGB.draf)}
+      ${kartu(hitungSt('siap'), 'Siap disusun (semua ruas terverifikasi)', RGB.siap)}
+      ${kartu(hitungSt('belum'), 'Belum disusun', RGB.belum)}
+    </div>
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <select onchange="BA4.saringTab('status',this.value)" aria-label="Saring status berita acara" class="${sel}">
+        <option value="">Semua status</option>${Object.entries(LABEL_ST).map(([k, t]) => `<option value="${k}" ${TAB.status === k ? 'selected' : ''}>${t}</option>`).join('')}
+      </select>
+      <select onchange="BA4.saringTab('v1',this.value)" aria-label="Saring verifikator V1" class="${sel}">
+        <option value="">Semua verifikator V1</option>${v1s.map(v => `<option ${TAB.v1 === v ? 'selected' : ''}>${aman(v)}</option>`).join('')}
+      </select>
+      <div class="glass flex items-center gap-2 rounded-full px-5 py-2.5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="h-4 w-4 text-white/50" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="ba4TabCari" value="${aman(TAB.cari)}" oninput="BA4.saringTab('cari',this.value)" placeholder="Cari daerah atau V1" aria-label="Cari daerah atau V1" class="w-44 bg-transparent text-[13px] outline-none placeholder:text-white/40" />
+      </div>
+      <p class="ml-auto text-[12.5px] text-white/50">${tampil.length} daerah</p>
+    </div>
+    <div class="glass mt-4 overflow-hidden rounded-3xl">
+      ${tampil.length ? `<ul class="divide-y divide-white/[.07]">${tampil.map(x => `
+        <li class="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3.5 md:px-6">
+          <div class="min-w-[180px] flex-[1.2]">
+            <p class="text-[15px] font-semibold">${aman(x.kab)}</p>
+            <p class="text-[12px] text-white/50">${aman(x.prov)}${x.v1 ? ' · V1 ' + aman(x.v1) : ''}</p>
+          </div>
+          <div class="min-w-[160px] flex-1 text-[12.5px] tabular-nums text-white/70">
+            Fisik ${persen(x.fisik)} · Keuangan ${persen(x.keu)}
+            <span class="block text-[11.5px] text-white/45">${x.terverifikasi}/${x.ruas} ruas terverifikasi${x.status === 'terbit' || x.status === 'draf' ? ' · ' + aman(NAMA_FORMAT[x.jenis] || '') : ''}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 sm:justify-end">
+            ${x.status === 'terbit' ? chipStatus('terbit', 'Terbit ' + aman(tanggalPendek(x.terbitAt))) : chipStatus(x.status, LABEL_ST[x.status])}
+            ${CACHE[x.kunci] ? `<button type="button" onclick="BA4.pratinjau('${x.kunci}')" class="min-h-[40px] rounded-full border border-white/20 px-4 text-[12.5px] font-medium text-white/85 hover:bg-white/10">Pratinjau</button>
+            <button type="button" onclick="BA4.unduh('${x.kunci}')" class="min-h-[40px] rounded-full bg-white px-4 text-[12.5px] font-semibold text-black">Unduh Word</button>` : ''}
+          </div>
+        </li>`).join('')}</ul>`
+      : '<p class="px-6 py-10 text-center text-[14px] text-white/55">Tidak ada daerah yang cocok dengan saringan.</p>'}
+    </div>`;
+  return semua;
+}
+
 window.BA4 = {
   muat, statusBa, chip, panelPusat, panelPemda, unduh, pratinjau, tarik,
   simpan,
+
+  /** Tab "Berita Acara" panel admin, TW IV. Mengembalikan banyaknya yang terbit. */
+  async renderAdminTab(peta, daftar, paksa) {
+    TAB.peta = peta; TAB.daftar = daftar;
+    if (daftar) daftar.innerHTML = '<div class="glass konf-kerangka mt-9 h-40 rounded-3xl"></div>';
+    try {
+      /* Selalu dibaca ulang: berita acara yang baru diterbitkan V1 harus langsung terlihat. */
+      await window.KONF.siapkanAdmin(true);
+    } catch (e) {
+      console.error('[MonevDAK] berita acara TW IV tak terbaca:', e);
+      if (daftar) daftar.innerHTML = `<p class="mt-9 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-100">Data TW IV belum dapat dibaca: ${aman(e.code || e.message)}</p>`;
+      return null;
+    }
+    const semua = gambarDaftarTab();
+    gambarPetaTab(semua || []);
+    return (semua || []).filter(x => x.status === 'terbit').length;
+  },
+  saringTab(k, v) {
+    TAB[k] = v;
+    gambarDaftarTab();
+    if (k === 'cari') { const c = el('#ba4TabCari'); if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
+  },
 
   /** Panel admin: daftar daerah yang berita acaranya bisa di-reset.
       `daftar` = [{ kunci, kab, prov }], `selesai` dipanggil setelah reset. */
@@ -1154,6 +1286,7 @@ window.BA4 = {
   reset() {
     CACHE = {}; DRAF = {}; SUMBER = {}; EDITOR = null; SIBUK = '';
     RESET = { wadah: null, daftar: [], pilih: new Set(), sibuk: false, buka: false };
+    TAB = { peta: null, daftar: null, cari: '', status: '', v1: '' };
   }
 };
 

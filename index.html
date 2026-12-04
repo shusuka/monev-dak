@@ -348,6 +348,35 @@
   .konf-panah { transition: transform .3s cubic-bezier(.22,.61,.36,1); }
   .konf-isi { animation: konfMasuk .35s cubic-bezier(.22,.61,.36,1); }
   .konf-diam .konf-isi, .konf-diam .bar-anim, .konf-diam .ring-anim { animation: none; }
+  /* ---------- kolam progres V1 (panel admin, Konfirmasi Data TW IV) ----------
+     Tiap lintasan air; perenangnya bergeser ke persentase daerah yang berita
+     acaranya terbit, sambil mengayuh dan terayun ombak. */
+  .kolam-air { background: linear-gradient(180deg, rgb(14 116 144 / .55), rgb(8 47 73 / .75));
+    box-shadow: inset 0 0 0 1px rgb(103 232 249 / .18); }
+  .kolam-air::before { content: ""; position: absolute; inset: auto 0 0 0; height: 2px;
+    background: repeating-linear-gradient(90deg, rgb(248 113 113 / .7) 0 10px, rgb(255 255 255 / .7) 10px 20px); }
+  .kolam-ombak { position: absolute; inset: 0; opacity: .35;
+    background: repeating-linear-gradient(100deg, transparent 0 18px, rgb(186 230 253 / .5) 19px 20px, transparent 21px 38px);
+    animation: kolamAlir 3.2s linear infinite; }
+  @keyframes kolamAlir { to { background-position: 76px 0; } }
+  .kolam-finis { position: absolute; top: 0; bottom: 0; right: 6px; width: 4px; border-radius: 2px;
+    background: repeating-linear-gradient(180deg, #fff 0 4px, #111 4px 8px); opacity: .7; }
+  .kolam-perenang { position: absolute; top: 50%; left: 0; width: 70px; height: 30px; margin-top: -15px;
+    color: rgb(var(--warna)); transition: left 1.6s cubic-bezier(.22,.9,.3,1);
+    animation: kolamAyun 1.1s ease-in-out infinite; }
+  .kolam-perenang::after { content: ""; position: absolute; left: -14px; top: 9px; width: 16px; height: 6px; border-radius: 50%;
+    background: rgb(224 242 254 / .55); filter: blur(1.5px); animation: kolamBuih .55s ease-in-out infinite alternate; }
+  .kolam-badan { width: 100%; height: 100%; overflow: visible; }
+  .kolam-lengan { transform-box: fill-box; transform-origin: 0% 100%; animation: kolamKayuh .55s ease-in-out infinite alternate; }
+  .kolam-kaki { transform-box: fill-box; transform-origin: 100% 50%; animation: kolamTendang .28s ease-in-out infinite alternate; }
+  @keyframes kolamAyun { 0%,100% { transform: translateY(-2px) rotate(-2deg); } 50% { transform: translateY(2px) rotate(2deg); } }
+  @keyframes kolamKayuh { from { transform: rotate(-30deg); } to { transform: rotate(25deg); } }
+  @keyframes kolamTendang { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+  @keyframes kolamBuih { from { transform: scaleX(.7); opacity: .3; } to { transform: scaleX(1.2); opacity: .7; } }
+  @media (prefers-reduced-motion: reduce) {
+    .kolam-ombak, .kolam-perenang, .kolam-perenang::after, .kolam-lengan, .kolam-kaki { animation: none; }
+    .kolam-perenang { transition: none; }
+  }
   .konf-chip { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; border-radius: 9999px;
     padding: .3rem .75rem; font-size: 12px; font-weight: 600; color: rgb(var(--st));
     background: rgb(var(--st) / .12); border: 1px solid rgb(var(--st) / .35); }
@@ -836,6 +865,7 @@
       <button data-atab="ceklis" onclick="setTabAdmin('ceklis')" style="--tab:250 204 21"  class="tabnav text-[13px]"><span class="tabdot"></span>Ceklis Kesiapan Pemda<span id="adTabCeklisJml" class="opacity-70"></span></button>
       <button data-atab="berita" onclick="setTabAdmin('berita')" style="--tab:52 211 153" class="tabnav text-[13px]"><span class="tabdot"></span>Berita Acara<span id="adTabBaJml" class="opacity-70"></span></button>
       <button data-atab="emon"   onclick="setTabAdmin('emon')"   style="--tab:251 146 60" class="tabnav text-[13px]"><span class="tabdot"></span>Progres eMonitoring<span id="adTabEmonJml" class="opacity-70"></span></button>
+      <button data-atab="setting" onclick="setTabAdmin('setting')" style="--tab:167 139 250" class="tabnav text-[13px]"><span class="tabdot"></span>Admin Setting</button>
     </div>
 
     <div id="adPanelTest" style="--tab:56 189 248">
@@ -938,8 +968,27 @@
          ulang tiap kali kotak pencarian diketik, dan peta yang ikut digambar
          ulang akan kehilangan perbesaran serta daerah yang sedang dibuka. -->
     <div id="adPanelBa" class="hidden" style="--tab:52 211 153">
-      <div id="adBaPeta"></div>
-      <div id="adBa"></div>
+      <div class="mt-7 flex flex-wrap items-center gap-2" role="group" aria-label="Pilih triwulan berita acara">
+        <span class="mr-1 text-[12.5px] text-white/55">Triwulan</span>
+        <button data-adba="2" onclick="pilihBaAdmin(2)" class="adtw">TW II · arsip</button>
+        <button data-adba="4" onclick="pilihBaAdmin(4)" class="adtw on">TW IV · aktif</button>
+      </div>
+      <!-- TW II: arsip notulensi (assets/berita-acara.js) -->
+      <div id="adBaTw2" class="hidden">
+        <div id="adBaPeta"></div>
+        <div id="adBa"></div>
+      </div>
+      <!-- TW IV: berita acara yang diterbitkan V1 (assets/berita-acara-tw4.js) -->
+      <div id="adBaTw4">
+        <div id="adBa4Peta"></div>
+        <div id="adBa4"></div>
+      </div>
+    </div>
+
+    <!-- Admin Setting: penugasan V1, akun petugas PFID, reset berita acara TW IV
+         (diisi assets/konfirmasi-tw4.js) -->
+    <div id="adPanelSetting" class="hidden" style="--tab:167 139 250">
+      <div id="adSetting" class="mt-7"></div>
     </div>
 
     <!-- Progres eMonitoring: angka yang dipakai menagih, diunggah admin
@@ -3279,6 +3328,7 @@ async function keluarAdmin() {
   if (window.CEKLIS) window.CEKLIS.reset();
   if (window.EMON) window.EMON.reset();
   $('#adBa').innerHTML = '';       // jangan sampai daftar admin lama sempat terlihat
+  $('#adBa4').innerHTML = ''; $('#adBa4Peta').innerHTML = ''; $('#adSetting').innerHTML = '';
   $('#adTabBaJml').textContent = '';
   $('#adTabCeklisJml').textContent = '';
   $('#adTabEmonJml').textContent = '';
@@ -3299,23 +3349,26 @@ function setTabAdmin(tab) {
   $('#adPanelEmon').classList.toggle('hidden', tab !== 'emon');
   $('#adPanelKonf').classList.toggle('hidden', tab !== 'konf');
   $('#adPanelKues').classList.toggle('hidden', tab !== 'kues');
+  $('#adPanelSetting').classList.toggle('hidden', tab !== 'setting');
   $('#adJudul').textContent = { konf:   'Konfirmasi data ruas pemda',
                                 kues:   'Hasil kuesioner pemda',
                                 survei: 'Hasil survei kepuasan pemda',
                                 ceklis: 'Ceklis kesiapan pemda',
                                 berita: 'Berita acara eMonitoring',
-                                emon:   'Progres pelaporan eMonitoring' }[tab]
+                                emon:   'Progres pelaporan eMonitoring',
+                                setting: 'Admin setting' }[tab]
                               || 'Progres pengisian seluruh pemda';
   /* Digambar ulang tiap kali tabnya dibuka supaya animasi ceklisnya berjalan
      dari awal, bukan tabel yang sudah terlanjur diam. */
   if (tab === 'ceklis' && window.CEKLIS) window.CEKLIS.render();
   /* Daftarnya baru diambil saat tabnya dibuka: admin yang hanya melihat nilai
      tidak perlu menunggu seluruh berita acara terbaca. */
-  if (tab === 'berita' && window.BA) window.BA.renderAdmin().then(tandaiJumlahBa);
+  if (tab === 'berita') renderBaAdmin();
   /* Sama seperti berita acara: koleksinya baru dibaca saat tabnya dibuka. */
   if (tab === 'emon' && window.EMON) window.EMON.render();
   if (tab === 'konf') renderKonfAdmin();
   if (tab === 'kues' && window.KUES) window.KUES.renderAdmin();
+  if (tab === 'setting' && window.KONF) window.KONF.renderSetting();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -3341,6 +3394,23 @@ function pilihTwAdmin(tw) {
   $('#adTwLabel').textContent = 'Rekapitulasi · ' + TW_META[tw].label;
   $$('#adResetBtn,#adHapusBtn').forEach(b => b.classList.toggle('hidden', tw !== TW_AKTIF));
   muatAdmin();
+}
+
+/* Tab berita acara: TW IV aktif (BA4, diterbitkan V1) atau arsip TW II (BA). */
+let BA_ADMIN = 4;
+function pilihBaAdmin(tw) {
+  BA_ADMIN = tw;
+  $$('[data-adba]').forEach(b => b.classList.toggle('on', Number(b.dataset.adba) === tw));
+  renderBaAdmin();
+}
+function renderBaAdmin(paksa) {
+  const tw2 = BA_ADMIN === 2;
+  $('#adBaTw2').classList.toggle('hidden', !tw2);
+  $('#adBaTw4').classList.toggle('hidden', tw2);
+  if (tw2) return window.BA ? window.BA.renderAdmin(paksa).then(tandaiJumlahBa) : Promise.resolve();
+  return window.BA4 ? window.BA4.renderAdminTab($('#adBa4Peta'), $('#adBa4'), paksa).then(n => {
+    $('#adTabBaJml').textContent = n == null ? '' : ' · ' + n;
+  }) : Promise.resolve();
 }
 
 /* Tab konfirmasi: TW IV aktif (KONF) atau arsip TW III (KONF3). */
@@ -3388,10 +3458,8 @@ async function muatAdmin(paksa) {
   if (window.SURVEI) await window.SURVEI.renderAdmin();
   if (window.CEKLIS) { window.CEKLIS.render(); tandaiJumlahCeklis(); }
   /* Berita acara hanya ikut dimuat ulang bila tabnya memang sedang dibuka. */
-  if (window.BA && !$('#adPanelBa').classList.contains('hidden')) {
-    await window.BA.renderAdmin(true);
-    tandaiJumlahBa();
-  }
+  if (!$('#adPanelBa').classList.contains('hidden')) await renderBaAdmin(true);
+  if (window.KONF && !$('#adPanelSetting').classList.contains('hidden')) await window.KONF.renderSetting(true);
   /* Sama untuk progres eMonitoring: hanya ikut dimuat ulang bila tabnya sedang
      dibuka. Nomor teleponnya bersandar pada rekap survei, jadi urutannya harus
      sesudah SURVEI.renderAdmin() di atas. */
