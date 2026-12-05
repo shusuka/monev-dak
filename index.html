@@ -593,7 +593,7 @@
       <div class="mx-auto flex max-w-7xl items-center justify-center gap-4 px-6 py-5 text-[13px] text-white/60 md:justify-between md:px-16 md:py-6">
         <p class="hidden md:block">MonevDAK · Pusat Fasilitasi Infrastruktur Daerah, Kementerian PU</p>
         <div class="flex flex-wrap items-center gap-4">
-          <p id="footMode" class="hidden md:block">Memeriksa koneksi basis data…</p>
+          <p id="footMode" class="hidden md:block"></p>
           <button onclick="go('adminlogin')" class="admin-pil inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12px] font-semibold transition hover:-translate-y-px">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="admin-ikon h-4 w-4"><path d="M12 3l8 4v5c0 4.4-3.4 8.3-8 9-4.6-.7-8-4.6-8-9V7l8-4z"/></svg>
             <span class="admin-warna">Masuk Admin</span>
@@ -1923,7 +1923,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const mode = await store.init();
   $('#modeBadge').classList.toggle('hidden', mode === 'firebase');
   $('#footMode').textContent = mode === 'firebase'
-    ? 'Data tersimpan di Firebase Firestore.'
+    ? ''
     : 'Mode lokal — data tersimpan di peramban perangkat ini.';
 
   /* Pulihkan sesi yang masih aktif. Akun admin tidak punya dokumen peserta,

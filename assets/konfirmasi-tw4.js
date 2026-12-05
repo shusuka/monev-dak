@@ -99,6 +99,11 @@ let MODE_ADMIN = false; // dipanggil dari panel admin, bukan dari menu aplikasi
 let SIBUK = '';
 let TUGAS = undefined;  // penugasan akun ini: undefined = belum dibaca, null = tidak ada
 let SEMUA_TUGAS = null; // admin: seluruh dokumen penugasan
+let DENGAR = null;      // penghenti pendengar dokumen verifikasi daerah yang dibuka
+const SESI = Math.random().toString(36).slice(2, 10);  // penanda tab ini pada draf bersama
+const TUNDA = {};       // id ruas → pewaktu kirim draf
+const KOTOR = {};       // id ruas → field draf yang belum terkirim
+const DRAF_FIELD = ['kes', 'foto', 'tl', 'catatan'];
 
 /* ME dideklarasikan `let` di index.html, jadi tidak tergantung di window. */
 const akunSaya = () => (typeof ME !== 'undefined' && ME) ? ME : null;
@@ -272,6 +277,117 @@ async function tulisRuas(col, kunci, id, isi) {
   const tujuan = col === COL_PEMDA ? KONF : VERIF;
   tujuan[kunci] = tujuan[kunci] || { kunci, kab: d.kab, prov: d.prov, ruas: {} };
   tujuan[kunci].ruas = { ...(tujuan[kunci].ruas || {}), [id]: isiPenuh };
+}
+
+/* ── Draf bersama verifikator ───────────────────────────────────
+   Isian putusan yang belum disimpan (kesesuaian item, foto, tindak lanjut,
+   catatan) dikirim per field ke `draf.<id ruas>` di dokumen verifikasi
+   daerahnya. Dokumen itu didengarkan selama daerahnya dibuka, jadi admin
+   lain yang membuka daerah yang sama melihat isian itu saat diketik, dan
+   melihat hasil putusan begitu tombol Verifikasi ditekan. */
+const drafRuas = (kunci, id) => (((VERIF[kunci] || {}).draf) || {})[id] || null;
+const namaSaya = () => (store.user && store.user.email) || (akunSaya() && akunSaya().nama) || 'Admin';
+
+function tandaiDraf(id, k) {
+  if (!pakaiFirebase() || !PILIH || !PUTUS[id]) return;
+  const kunci = PILIH;
+  (KOTOR[id] = KOTOR[id] || new Set()).add(k);
+  clearTimeout(TUNDA[id]);
+  TUNDA[id] = setTimeout(async () => {
+    delete TUNDA[id];
+    const w = PUTUS[id], kotor = KOTOR[id];
+    delete KOTOR[id];
+    if (!w || !kotor || PILIH !== kunci) return;
+    const isi = {};
+    kotor.forEach(f => {
+      const v = Array.isArray(w[f]) ? w[f].slice() : w[f];
+      isi[f] = { v, sesi: SESI, oleh: namaSaya(), at: Date.now() };
+    });
+    try {
+      const { doc, setDoc } = store.fs;
+      await setDoc(doc(store.db, COL_PUSAT, kunci), { draf: { [id]: isi } }, { merge: true });
+    } catch (e) { console.warn('[MonevDAK] draf verifikasi gagal dikirim:', e); }
+  }, 350);
+}
+
+function batalDraf(id) { clearTimeout(TUNDA[id]); delete TUNDA[id]; delete KOTOR[id]; }
+
+async function hapusDraf(kunci, id) {
+  batalDraf(id);
+  const v = VERIF[kunci];
+  if (v && v.draf) delete v.draf[id];
+  if (!pakaiFirebase()) return;
+  try {
+    const { doc, updateDoc, deleteField, FieldPath } = store.fs;
+    await updateDoc(doc(store.db, COL_PUSAT, kunci), new FieldPath('draf', id), deleteField());
+  } catch (e) { console.warn('[MonevDAK] draf verifikasi gagal dihapus:', e); }
+}
+
+function berhentiDengar() { if (DENGAR) { DENGAR(); DENGAR = null; } }
+
+function dengarDaerah(kunci) {
+  berhentiDengar();
+  if (!pakaiFirebase() || !store.fs.onSnapshot) return;
+  const { doc, onSnapshot } = store.fs;
+  DENGAR = onSnapshot(doc(store.db, COL_PUSAT, kunci), snap => {
+    if (snap.metadata.hasPendingWrites || PILIH !== kunci) return;
+    terimaPerubahan(kunci, snap.exists() ? snap.data() : null);
+  }, e => console.warn('[MonevDAK] sinkron verifikasi terputus:', e));
+}
+
+/** Gambar ulang kartu tanpa memindahkan kursor orang yang sedang mengetik. */
+function gambarUlangTetapFokus(id) {
+  const a = document.activeElement;
+  const fid = a && a.id && a.closest('#konf-' + CSS.escape(id)) ? a.id : null;
+  const pilihan = fid && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
+  gambarUlangKartu(id);
+  if (!fid) return;
+  const b = document.getElementById(fid);
+  if (!b) return;
+  b.focus({ preventScroll: true });
+  if (pilihan) try { b.setSelectionRange(pilihan[0], pilihan[1]); } catch (e) {}
+}
+
+function terimaPerubahan(kunci, data) {
+  const d = DATA[kunci];
+  if (!d) return;
+  const lama = VERIF[kunci] || {};
+  if (data) VERIF[kunci] = data; else delete VERIF[kunci];
+  if (!el('#konfHitung')) return;   // halaman detail daerah tidak sedang tampil
+  let putusanBerubah = false;
+  d.ruas.forEach(r => {
+    const id = r.id;
+    if (SIBUK === id) return;
+    const pL = (lama.ruas || {})[id], pB = ((data || {}).ruas || {})[id];
+    if ((pL && pL.at) !== (pB && pB.at)) {
+      /* Ruas ini baru diverifikasi atau dikembalikan dari perangkat lain. */
+      putusanBerubah = true;
+      batalDraf(id);
+      delete PUTUS[id];
+      if (BUKA.has(id)) gambarUlangTetapFokus(id); else gambarUlangKartu(id);
+      return;
+    }
+    const w = PUTUS[id], dr = drafRuas(kunci, id);
+    if (!w || !dr) return;
+    const fokus = document.activeElement;
+    let ubah = false;
+    DRAF_FIELD.forEach(f => {
+      const x = dr[f];
+      if (!x || x.sesi === SESI || (x.at || 0) <= (w.terima[f] || 0)) return;
+      w.terima[f] = x.at;
+      if (KOTOR[id] && KOTOR[id].has(f)) return;              // perubahan sendiri belum terkirim
+      const ta = f === 'tl' || f === 'catatan' ? el(`#konf-${f === 'tl' ? 'tl' : 'cat'}-${CSS.escape(id)}`) : null;
+      if (ta && ta === fokus) return;                         // jangan timpa yang sedang diketik
+      w[f] = Array.isArray(x.v) ? x.v.slice() : (x.v || '');
+      w.dari = x.oleh || 'admin lain';
+      ubah = true;
+    });
+    if (ubah && BUKA.has(id)) gambarUlangTetapFokus(id);
+  });
+  if (putusanBerubah) {
+    const h = el('#konfHitung');
+    if (h) h.textContent = teksHitung(hitungDaerah(kunci));
+  }
 }
 
 /** Hapus jawaban beberapa ruas dari satu koleksi. Bila tidak ada ruas yang
@@ -1300,6 +1416,8 @@ function renderPusat() {
   if (MODE_ADMIN) requestAnimationFrame(() => els('.kolam-perenang').forEach(x => { x.style.left = x.dataset.ke; }));
 }
 
+const teksHitung = n => `${n.total} ruas · ${n.verif} terverifikasi · ${n.dikirim} menunggu · ${n.kembali} dikembalikan · ${n.belum + n.draf} belum dikirim pemda`;
+
 function renderDetailPusat() {
   const kunci = PILIH, d = DATA[kunci], n = hitungDaerah(kunci);
   if (!BUKA.size) {
@@ -1313,7 +1431,7 @@ function renderDetailPusat() {
     <p class="konf-muncul text-[12px] font-semibold uppercase tracking-[0.2em] text-teal-300/80">${aman(d.prov)}</p>
     <h1 class="konf-muncul mt-2 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] md:text-[36px]" style="animation-delay:.05s">${aman(d.kab)}</h1>
     <div class="konf-muncul mt-2 flex flex-wrap items-center justify-between gap-3" style="animation-delay:.08s">
-      <p class="text-[14px] text-white/60">${n.total} ruas · ${n.verif} terverifikasi · ${n.dikirim} menunggu · ${n.kembali} dikembalikan · ${n.belum + n.draf} belum dikirim pemda</p>
+      <p id="konfHitung" class="text-[14px] text-white/60">${teksHitung(n)}</p>
       ${KONF[kunci] || VERIF[kunci] ? `<button type="button" onclick="KONF.hapusDataDaerah()" ${SIBUK ? 'disabled' : ''}
         class="rounded-full border border-rose-400/40 px-4 py-2 text-[12.5px] font-semibold text-rose-200 transition hover:bg-rose-500/10 disabled:opacity-40">Hapus data &amp; minta pemda input ulang</button>` : ''}
     </div>
@@ -1424,9 +1542,21 @@ function salinanPutusan(kunci, r) {
     tl: (p && p.tl) || '',
     catatan: kembali ? '' : ((p && p.catatan) || ''),
     catatanLama: kembali ? (p.catatan || '') : '',
-    galat: ''
+    galat: '',
+    terima: {},
+    dari: ''
   };
-  return PUTUS[r.id];
+  /* Isian yang masih draf (dari perangkat mana pun) menimpa putusan
+     tersimpan bila lebih baru. */
+  const w = PUTUS[r.id], dr = drafRuas(kunci, r.id);
+  if (dr) DRAF_FIELD.forEach(f => {
+    const x = dr[f];
+    if (!x || (x.at || 0) <= ((p && p.at) || 0)) return;
+    w[f] = Array.isArray(x.v) ? x.v.slice() : (x.v || '');
+    w.terima[f] = x.at;
+    if (x.sesi !== SESI) w.dari = x.oleh || 'admin lain';
+  });
+  return w;
 }
 
 function isiPusat(kunci, r, st) {
@@ -1507,6 +1637,7 @@ function isiPusat(kunci, r, st) {
         <label for="konf-cat-${id}" class="mt-3 block text-[13px] font-medium">Catatan untuk pemda <span class="font-normal text-white/40">(wajib bila dikembalikan)</span></label>
         <textarea id="konf-cat-${id}" rows="2" oninput="KONF.teksPusat('${id}','catatan',this.value)" class="konf-input mt-1.5 w-full resize-y">${aman(w.catatan)}</textarea>
         ${w.catatanLama ? `<p class="mt-1.5 text-[12px] leading-[1.55] text-white/45">Catatan pengembalian sebelumnya: ${aman(w.catatanLama)}</p>` : ''}
+        ${w.dari ? `<p class="mt-2 flex items-center gap-1.5 text-[11.5px] text-teal-200/75"><span class="inline-block h-1.5 w-1.5 rounded-full bg-teal-300"></span>Isian tersinkron dengan ${aman(w.dari)} di perangkat lain</p>` : ''}
       </div>
     </div>
     ${w.galat ? `<p class="mt-4 rounded-2xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-200">${aman(w.galat)}</p>` : ''}
@@ -1542,6 +1673,7 @@ async function putuskan(id, status) {
   }
   const b = (VERIF[kunci] || {}).balai;
   SIBUK = id;
+  batalDraf(id);
   gambarUlangKartu(id);
   try {
     await tulisRuas(COL_PUSAT, kunci, id, {
@@ -1549,6 +1681,7 @@ async function putuskan(id, status) {
       balai: status === 'terverifikasi' && b && b.nama ? { nama: b.nama, gelar: b.gelar, nip: b.nip } : null
     });
     SIBUK = '';
+    hapusDraf(kunci, id);
     delete PUTUS[id];
     BUKA.delete(id);
     const d = DATA[kunci];
@@ -2387,7 +2520,7 @@ window.KONF = {
   /** Saringan verifikator V1 pada daftar daerah admin. */
   pilihV1(email) {
     V1_PILIH = email || '';
-    PILIH = null; BUKA = new Set();
+    berhentiDengar(); PILIH = null; BUKA = new Set();
     renderPusat();
   },
 
@@ -2432,6 +2565,7 @@ window.KONF = {
     PILIH = null; SARING = { prov: '', status: '', cari: '' }; SIBUK = ''; PROV_BUKA = new Set();
     TUGAS = undefined; SEMUA_TUGAS = null; V1_PILIH = '';
     if (window.BA4) window.BA4.reset();
+    berhentiDengar();
   },
 
   buka(id) {
@@ -2454,14 +2588,16 @@ window.KONF = {
     w.foto[i] = v;
     if (w.galatFoto && w.foto.every(x => x === 'S' || x === 'T')) { w.galat = ''; w.galatFoto = false; }
     gambarUlangKartu(id);
+    tandaiDraf(id, 'foto');
   },
 
   periksa(kunci) {
     PILIH = kunci; BUKA = new Set(); PUTUS = {};
     renderDetailPusat();
+    dengarDaerah(kunci);
     (MODE_ADMIN ? el('#adKonf') : WADAH).scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
-  kembaliDaftar() { PILIH = null; BUKA = new Set(); renderPusat(); },
+  kembaliDaftar() { berhentiDengar(); PILIH = null; BUKA = new Set(); renderPusat(); },
   bukaProv(p) {
     if (PROV_BUKA.has(p)) PROV_BUKA.delete(p); else PROV_BUKA.add(p);
     renderPusat();
@@ -2476,10 +2612,12 @@ window.KONF = {
     const r = DATA[PILIH].ruas.find(x => x.id === id);
     salinanPutusan(PILIH, r).kes[i] = v;
     gambarUlangKartu(id);
+    tandaiDraf(id, 'kes');
   },
   teksPusat(id, k, v) {
     const r = DATA[PILIH].ruas.find(x => x.id === id);
     salinanPutusan(PILIH, r)[k] = v;
+    tandaiDraf(id, k);
   },
   putuskan,
 
