@@ -36,6 +36,11 @@ function app() {
 
 const balas = (res, kode, isi) => res.status(kode).json(isi);
 
+/** Pesan yang bisa dibaca admin untuk galat Firestore. Kode 8 = kuota habis. */
+const galatFirestore = (e) => e && e.code === 8
+  ? { status: 503, pesan: 'Kuota harian Firestore habis. Coba lagi setelah kuota direset (sekitar pukul 15.00 WIB), atau naikkan paket Firebase ke Blaze.' }
+  : { status: 500, pesan: 'Firestore menolak: ' + ((e && e.message) || 'galat tak dikenal') };
+
 /** Petugas PFID: user id atau namanya memuat "jalan" (sama dengan aplikasi). */
 const akunPfid = (email, nama) => {
   const id = String(email || '').toLowerCase().split('@')[0];
@@ -75,13 +80,23 @@ export default async function handler(req, res) {
     let pengguna;
     try { pengguna = await auth.getUser(uid); }
     catch (e) { return balas(res, 404, { pesan: 'Akun masuk untuk petugas ini tidak ditemukan di Authentication.' }); }
-    const profil = await db.doc('peserta/' + uid).get();
-    const nama = profil.exists ? profil.data().nama : pengguna.displayName;
+    /* Nama dari profil hanya pelengkap pemeriksaan PFID. Bila Firestore
+       menolak (mis. kuota harian habis), pakai displayName dari Auth. */
+    let nama = pengguna.displayName;
+    try {
+      const profil = await db.doc('peserta/' + uid).get();
+      if (profil.exists && profil.data().nama) nama = profil.data().nama;
+    } catch (e) { console.warn('Profil peserta tidak terbaca:', e.code, e.message); }
     if (!akunPfid(pengguna.email, nama)) return balas(res, 403, { pesan: 'Sandi sementara hanya untuk akun petugas PFID.' });
-    await auth.updateUser(uid, { password: sandi });
-    await db.doc('peserta/' + uid).set({
-      gantiSandi: true, sandiSementaraAt: FieldValue.serverTimestamp(), sandiSementaraOleh: saya.email
-    }, { merge: true });
+    /* Tanda gantiSandi ditulis lebih dulu: bila gagal, sandi lama tetap
+       berlaku dan tidak ada akun yang tertinggal setengah jadi. */
+    try {
+      await db.doc('peserta/' + uid).set({
+        gantiSandi: true, sandiSementaraAt: FieldValue.serverTimestamp(), sandiSementaraOleh: saya.email
+      }, { merge: true });
+    } catch (e) { return balas(res, galatFirestore(e).status, { pesan: galatFirestore(e).pesan }); }
+    try { await auth.updateUser(uid, { password: sandi }); }
+    catch (e) { return balas(res, 500, { pesan: 'Gagal mengganti sandi: ' + e.message }); }
     return balas(res, 200, { ok: true, email: pengguna.email });
   }
 
