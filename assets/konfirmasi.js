@@ -1379,6 +1379,170 @@ function gambarMemuat() {
 /* Label menu dipegang modul TW IV; arsip ini tidak menandainya. */
 function tandaiNav() {}
 
+/* ═══════════════════════════════════════════════════════════════
+   7. LAPORAN TW III (tab Berita Acara di panel admin)
+   TW III tidak punya notulensi; laporannya disusun dari isian pemda
+   dan putusan pusat, dengan angka akhir yang sama seperti kertas kerja.
+   ═══════════════════════════════════════════════════════════════ */
+let LAP = { wadah: null, pilih: null, prov: '', cari: '' };
+
+const STATUS_PUSAT = { terverifikasi: 'Terverifikasi', dikembalikan: 'Dikembalikan ke pemda' };
+const teksKes = x => x === 'S' ? 'Sesuai' : x === 'T' ? 'Tidak sesuai' : '—';
+const tanggalPanjang = ms => ms ? new Date(ms).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+
+function isiLaporanRuas(kunci, r) {
+  const j = jawabanPemda(kunci, r.id) || {};
+  const p = putusanPusat(kunci, r.id) || {};
+  const f = j.f || {};
+  const akhir = k => (f[k] && f[k].s === 'ubah' && f[k].v != null && f[k].ok !== false) ? f[k].v : r.e[k];
+  const pho = f.pho && f.pho.s === 'sudah' ? fmtTgl(f.pho.v)
+    : (f.pho && f.pho.s === 'belum' ? 'Belum PHO' : (r.e.pho ? String(r.e.pho) : '—'));
+  return {
+    r, st: statusRuas(kunci, r.id),
+    angka: KOLOM.filter(c => c.k !== 'pho').map(c => ({
+      label: c.label, emon: fmtNilai(c.tipe, r.e[c.k]), akhir: fmtNilai(c.tipe, akhir(c.k)),
+      diubah: !!(f[c.k] && f[c.k].s === 'ubah')
+    })),
+    pho, phoDiubah: !!(f.pho && (f.pho.s === 'sudah' || f.pho.s === 'belum')),
+    lk: lkAkhir(j, r), kes: (p.kes || r.tw2 || []).slice(0, KES.length),
+    kendala: j.kendala || '', tl: p.tl || '', catatan: p.catatan || '',
+    putusan: STATUS_PUSAT[p.status] || '', oleh: (p.oleh && p.oleh.nama) || '', at: p.at || 0
+  };
+}
+
+function renderLaporan() {
+  if (!LAP.wadah) return;
+  if (LAP.pilih && DATA[LAP.pilih]) return renderLaporanDaerah();
+  const semua = daftarDaerah();
+  const prov = [...new Set(semua.map(x => x.prov))].sort((a, b) => a.localeCompare(b, 'id'));
+  const q = LAP.cari.trim().toLowerCase();
+  const tampil = semua
+    .filter(x => (!LAP.prov || x.prov === LAP.prov) && (!q || (x.kab + ' ' + x.prov).toLowerCase().includes(q)))
+    .sort((a, b) => a.prov.localeCompare(b.prov, 'id') || a.kab.localeCompare(b.kab, 'id'));
+  const ada = semua.filter(x => x.n.total > x.n.belum).length;
+
+  LAP.wadah.innerHTML = `
+    <p class="mt-6 max-w-[720px] text-[14px] leading-[1.7] text-white/60">
+      TW III tidak memakai notulensi. Laporan tiap daerah disusun dari konfirmasi pemda atas angka eMonitoring per ${TGL_EMON}
+      dan hasil verifikasi pusat. ${ada} dari ${semua.length} daerah sudah punya isian.</p>
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <select onchange="KONF3.lapSaring('prov',this.value)" aria-label="Saring provinsi" class="glass rounded-full px-5 py-2.5 text-[13px] font-medium text-white outline-none [&>option]:bg-ink">
+        <option value="">Semua provinsi</option>${prov.map(p => `<option ${LAP.prov === p ? 'selected' : ''}>${aman(p)}</option>`).join('')}
+      </select>
+      <div class="glass flex items-center gap-2 rounded-full px-5 py-2.5">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="h-4 w-4 text-white/50"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="lapCari" value="${aman(LAP.cari)}" oninput="KONF3.lapSaring('cari',this.value)" placeholder="Cari daerah" aria-label="Cari daerah"
+          class="w-40 bg-transparent text-[13px] outline-none placeholder:text-white/40" />
+      </div>
+      <div class="ml-auto flex flex-wrap gap-2">
+        <button type="button" onclick="KONF3.renderLaporan(true)" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Muat ulang</button>
+        <button type="button" onclick="KONF3.unduh()" class="rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Unduh rekap semua daerah (.xlsx)</button>
+      </div>
+    </div>
+    <div class="glass mt-6 overflow-hidden rounded-3xl">
+      ${tampil.length ? tampil.map(x => `
+        <button type="button" onclick="KONF3.lapPilih('${x.kunci}')"
+          class="konf-daerah flex w-full flex-wrap items-center gap-x-5 gap-y-2 border-b border-white/[.07] px-5 py-4 text-left last:border-0 md:px-6">
+          <div class="min-w-[200px] flex-[1.3]">
+            <p class="text-[15px] font-semibold">${aman(x.kab)}</p>
+            <p class="text-[12px] text-white/45">${aman(x.prov)}</p>
+          </div>
+          <p class="min-w-[180px] flex-1 text-[12.5px] tabular-nums text-white/60">${x.n.total} ruas · ${x.n.verif} terverifikasi${x.n.kembali ? ' · ' + x.n.kembali + ' dikembalikan' : ''}${x.n.belum ? ' · ' + x.n.belum + ' belum diperiksa' : ''}</p>
+          <div class="flex items-center gap-3">${chip(x.st, true)}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="konf-maju h-4 w-4 text-white/40"><path d="M9 6l6 6-6 6"/></svg>
+          </div>
+        </button>`).join('')
+      : '<p class="px-6 py-8 text-[14px] text-white/55">Tidak ada daerah yang cocok dengan saringan ini.</p>'}
+    </div>`;
+}
+
+function renderLaporanDaerah() {
+  const kunci = LAP.pilih, d = DATA[kunci];
+  const isi = d.ruas.map(r => isiLaporanRuas(kunci, r));
+  const n = hitungDaerah(kunci);
+  const sel = 'px-3 py-2 align-top border-b border-white/[.07]';
+
+  LAP.wadah.innerHTML = `
+    <div class="mt-6 flex flex-wrap items-center gap-3">
+      <button type="button" onclick="KONF3.lapKembali()" class="rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85 transition hover:bg-white/10">Kembali ke daftar daerah</button>
+      <button type="button" onclick="KONF3.lapCetak()" class="ml-auto rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-black">Cetak / simpan PDF</button>
+    </div>
+    <div class="glass mt-6 rounded-3xl p-6 md:p-8">
+      <p class="text-[12.5px] text-white/50">Laporan konfirmasi data ruas · Triwulan III TA 2026</p>
+      <h2 class="mt-2 text-[24px] font-semibold leading-tight">${aman(d.kab)}</h2>
+      <p class="mt-1 text-[13.5px] text-white/55">Provinsi ${aman(d.prov)} · ${n.total} ruas · ${n.verif} terverifikasi · angka eMon per ${TGL_EMON}</p>
+      ${isi.map((x, i) => `
+        <section class="mt-8 border-t border-white/10 pt-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-3">
+            <h3 class="text-[16px] font-semibold">${i + 1}. ${aman(x.r.kode)} - ${aman(x.r.nama)}</h3>
+            ${chip(x.st, true)}
+          </div>
+          <p class="mt-1 text-[12.5px] text-white/50">${aman(x.r.rin)}${x.r.vol != null ? ' · ' + aman(x.r.vol) + ' ' + aman(x.r.sat || '') : ''}${x.r.pagu != null ? ' · pagu ' + fmtRp(x.r.pagu) : ''}</p>
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full min-w-[460px] text-[13px]">
+              <thead><tr class="text-left text-white/50"><th class="${sel} font-medium">Progres</th><th class="${sel} font-medium">eMon</th><th class="${sel} font-medium">Akhir</th></tr></thead>
+              <tbody>
+                ${x.angka.map(a => `<tr><td class="${sel}">${a.label}</td><td class="${sel} tabular-nums text-white/60">${a.emon}</td>
+                  <td class="${sel} tabular-nums font-semibold">${a.akhir}${a.diubah ? ' <span class="font-normal text-amber-200/80">(diperbarui pemda)</span>' : ''}</td></tr>`).join('')}
+                <tr><td class="${sel}">Serah terima (PHO)</td><td class="${sel} text-white/60">${aman(x.r.e.pho || '—')}</td>
+                  <td class="${sel} font-semibold">${aman(x.pho)}${x.phoDiubah ? ' <span class="font-normal text-amber-200/80">(menurut pemda)</span>' : ''}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <dl class="mt-4 grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2">
+            <div><dt class="text-white/50">Kelengkapan eMon</dt>
+              <dd class="mt-1">${LK.map((t, k) => `${t}: ${x.lk[k] ? 'lengkap' : 'tidak lengkap'}`).join(' · ')}</dd></div>
+            <div><dt class="text-white/50">Kesesuaian item</dt>
+              <dd class="mt-1">${KES.map((t, k) => `${t}: ${teksKes(x.kes[k])}`).join(' · ')}</dd></div>
+            <div><dt class="text-white/50">Kendala menurut pemda</dt><dd class="mt-1 whitespace-pre-line">${aman(x.kendala || '—')}</dd></div>
+            <div><dt class="text-white/50">Tindak lanjut</dt><dd class="mt-1 whitespace-pre-line">${aman(x.tl || '—')}</dd></div>
+            <div class="sm:col-span-2"><dt class="text-white/50">Hasil verifikasi pusat</dt>
+              <dd class="mt-1">${x.putusan ? aman(x.putusan) + (x.oleh ? ' oleh ' + aman(x.oleh) : '') + (x.at ? ', ' + tanggalPanjang(x.at) : '') : 'Belum diverifikasi'}${x.catatan ? `<span class="mt-1 block whitespace-pre-line text-white/80">Catatan: ${aman(x.catatan)}</span>` : ''}</dd></div>
+          </dl>
+        </section>`).join('')}
+    </div>`;
+}
+
+/** Versi cetak: latar putih dan tanpa gaya aplikasi, supaya rapi sebagai PDF. */
+function cetakLaporan() {
+  const kunci = LAP.pilih, d = DATA[kunci];
+  if (!d) return;
+  const isi = d.ruas.map(r => isiLaporanRuas(kunci, r));
+  const n = hitungDaerah(kunci);
+  const w = window.open('', '_blank');
+  if (!w) { toast('Peramban memblokir jendela cetak. Izinkan pop-up untuk situs ini.'); return; }
+  const st = s => ({ belum: 'Belum diperiksa', draf: 'Draf pemda', dikirim: 'Menunggu verifikasi', kembali: 'Dikembalikan', verif: 'Terverifikasi' }[s]);
+  w.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8">
+<title>Laporan TW III - ${aman(d.kab)}</title>
+<style>
+  body{font:11pt/1.5 Arial,sans-serif;color:#111;margin:24mm 18mm}
+  h1{font-size:15pt;margin:0 0 4px} h2{font-size:12pt;margin:22px 0 2px;page-break-after:avoid}
+  .kecil{color:#555;font-size:9.5pt} table{border-collapse:collapse;width:100%;margin:8px 0}
+  td,th{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top;font-size:10pt}
+  th{background:#eee} section{page-break-inside:avoid} p{margin:4px 0}
+</style></head><body>
+<h1>Laporan Konfirmasi Data Ruas DAK Fisik Bidang Jalan · Triwulan III TA 2026</h1>
+<p><b>${aman(d.kab)}</b>, Provinsi ${aman(d.prov)}</p>
+<p class="kecil">${n.total} ruas, ${n.verif} terverifikasi. Angka eMonitoring per ${TGL_EMON}; kolom Akhir memakai angka pemda bila diperbarui.</p>
+${isi.map((x, i) => `<section>
+<h2>${i + 1}. ${aman(x.r.kode)} - ${aman(x.r.nama)}</h2>
+<p class="kecil">${aman(x.r.rin)}${x.r.vol != null ? ' · ' + aman(x.r.vol) + ' ' + aman(x.r.sat || '') : ''}${x.r.pagu != null ? ' · pagu ' + fmtRp(x.r.pagu) : ''} · Status: ${st(x.st)}</p>
+<table><tr><th>Progres</th><th>eMon</th><th>Akhir</th></tr>
+${x.angka.map(a => `<tr><td>${a.label}</td><td>${a.emon}</td><td>${a.akhir}${a.diubah ? ' (diperbarui pemda)' : ''}</td></tr>`).join('')}
+<tr><td>Serah terima (PHO)</td><td>${aman(x.r.e.pho || '—')}</td><td>${aman(x.pho)}</td></tr></table>
+<table><tr><th>Kelengkapan eMon</th>${LK.map(t => `<th>${t}</th>`).join('')}</tr>
+<tr><td></td>${x.lk.map(v => `<td>${v ? 'Lengkap' : 'Tidak lengkap'}</td>`).join('')}</tr></table>
+<table><tr>${KES.map(t => `<th>${t}</th>`).join('')}</tr><tr>${KES.map((t, k) => `<td>${teksKes(x.kes[k])}</td>`).join('')}</tr></table>
+<p><b>Kendala menurut pemda:</b> ${aman(x.kendala || '—')}</p>
+<p><b>Tindak lanjut:</b> ${aman(x.tl || '—')}</p>
+<p><b>Hasil verifikasi pusat:</b> ${x.putusan ? aman(x.putusan) + (x.oleh ? ' oleh ' + aman(x.oleh) : '') + (x.at ? ', ' + tanggalPanjang(x.at) : '') : 'Belum diverifikasi'}${x.catatan ? '. Catatan: ' + aman(x.catatan) : ''}</p>
+</section>`).join('')}
+</body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
+}
+
 window.KONF3 = {
   /** Menu aplikasi: pemda melihat daerahnya, petugas PFID melihat semua. */
   async render() {
@@ -1419,6 +1583,7 @@ window.KONF3 = {
   reset() {
     KONF = {}; VERIF = {}; DIMUAT = {}; BUKA = new Set(); EDIT = {}; PUTUS = {};
     PILIH = null; SARING = { prov: '', status: '', cari: '' }; SIBUK = '';
+    LAP = { wadah: null, pilih: null, prov: '', cari: '' };
   },
 
   buka(id) {
@@ -1459,6 +1624,28 @@ window.KONF3 = {
   },
   unduh,
   susunAkun,
+
+  /** Tab Berita Acara admin, pilihan TW III. */
+  async renderLaporan(paksa) {
+    MODE_ADMIN = true;
+    LAP.wadah = el('#adBa3');
+    if (!LAP.wadah) return;
+    LAP.wadah.innerHTML = '<p class="mt-6 text-[14px] text-white/55">Memuat data TW III…</p>';
+    try { await muatSemua(paksa); renderLaporan(); }
+    catch (e) {
+      console.error(e);
+      LAP.wadah.innerHTML = `<p class="mt-6 text-[14px] text-rose-300">Data TW III gagal dimuat: ${aman(e.code || e.message)}. Tekan Muat ulang untuk mencoba lagi.</p>
+        <button type="button" onclick="KONF3.renderLaporan(true)" class="mt-4 rounded-full border border-white/20 px-5 py-2.5 text-[13px] font-medium text-white/85">Muat ulang</button>`;
+    }
+  },
+  lapPilih(kunci) { LAP.pilih = kunci; renderLaporan(); LAP.wadah.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  lapKembali() { LAP.pilih = null; renderLaporan(); },
+  lapSaring(k, v) {
+    LAP[k] = v;
+    renderLaporan();
+    if (k === 'cari') { const c = el('#lapCari'); if (c) { c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }
+  },
+  lapCetak: cetakLaporan,
 
   /** Panel admin: kosongkan data konfirmasi satu daerah (reset uji coba). */
   async hapusDaerahAdmin(kunci) {

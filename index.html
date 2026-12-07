@@ -971,6 +971,7 @@
       <div class="mt-7 flex flex-wrap items-center gap-2" role="group" aria-label="Pilih triwulan berita acara">
         <span class="mr-1 text-[12.5px] text-white/55">Triwulan</span>
         <button data-adba="2" onclick="pilihBaAdmin(2)" class="adtw">TW II · arsip</button>
+        <button data-adba="3" onclick="pilihBaAdmin(3)" class="adtw">TW III · laporan</button>
         <button data-adba="4" onclick="pilihBaAdmin(4)" class="adtw on">TW IV · aktif</button>
       </div>
       <!-- TW II: arsip notulensi (assets/berita-acara.js) -->
@@ -978,6 +979,8 @@
         <div id="adBaPeta"></div>
         <div id="adBa"></div>
       </div>
+      <!-- TW III: laporan dari konfirmasi dan verifikasi (assets/konfirmasi.js) -->
+      <div id="adBa3" class="hidden"></div>
       <!-- TW IV: berita acara yang diterbitkan V1 (assets/berita-acara-tw4.js) -->
       <div id="adBaTw4">
         <div id="adBa4Peta"></div>
@@ -3458,7 +3461,7 @@ async function keluarAdmin() {
   if (window.CEKLIS) window.CEKLIS.reset();
   if (window.EMON) window.EMON.reset();
   $('#adBa').innerHTML = '';       // jangan sampai daftar admin lama sempat terlihat
-  $('#adBa4').innerHTML = ''; $('#adBa4Peta').innerHTML = ''; $('#adSetting').innerHTML = '';
+  $('#adBa4').innerHTML = ''; $('#adBa4Peta').innerHTML = ''; $('#adBa3').innerHTML = ''; $('#adSetting').innerHTML = '';
   $('#adTabBaJml').textContent = '';
   $('#adTabCeklisJml').textContent = '';
   $('#adTabEmonJml').textContent = '';
@@ -3534,9 +3537,11 @@ function pilihBaAdmin(tw) {
   renderBaAdmin();
 }
 function renderBaAdmin(paksa) {
-  const tw2 = BA_ADMIN === 2;
+  const tw2 = BA_ADMIN === 2, tw3 = BA_ADMIN === 3;
   $('#adBaTw2').classList.toggle('hidden', !tw2);
-  $('#adBaTw4').classList.toggle('hidden', tw2);
+  $('#adBa3').classList.toggle('hidden', !tw3);
+  $('#adBaTw4').classList.toggle('hidden', tw2 || tw3);
+  if (tw3) return window.KONF3 ? window.KONF3.renderLaporan(paksa) : Promise.resolve();
   if (tw2) return window.BA ? window.BA.renderAdmin(paksa).then(tandaiJumlahBa) : Promise.resolve();
   return window.BA4 ? window.BA4.renderAdminTab($('#adBa4Peta'), $('#adBa4'), paksa).then(n => {
     $('#adTabBaJml').textContent = n == null ? '' : ' · ' + n;
