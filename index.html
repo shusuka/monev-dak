@@ -1370,6 +1370,97 @@ async function panggilApiAkun(isi) {
   return data;
 }
 
+/* Kuota baca dihitung per dokumen, jadi koleksi utuh disinggahkan di localStorage per uid
+   selama SINGGAH_MS. "Muat ulang" dan penulisan dari perangkat ini membuangnya. */
+const SINGGAH_PREFIX = 'monevdak.singgah:';
+const SINGGAH_MS = 10 * 60 * 1000;
+/* localStorage juga menyimpan draf aplikasi; singgahan tidak boleh memakan ruangnya. */
+const SINGGAH_MAKS_HURUF = 2000000;
+
+/* Subkoleksi foto berita acara sengaja tidak masuk: besar, dan dibaca untuk dihapus. */
+const bolehSinggah = path => !!path && (!path.includes('/') || /^akunDaerah\/[^/]+\/akun$/.test(path));
+
+function singgahFirestore(fs, uidNya) {
+  const kunci = path => SINGGAH_PREFIX + (uidNya() || '-') + ':' + path;
+  const lupakan = path => { try { localStorage.removeItem(kunci(path)); } catch (e) {} };
+  const lupakanSemua = () => {
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith(SINGGAH_PREFIX)).forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+  };
+
+  const terpakai = () => {
+    let n = 0;
+    try { Object.keys(localStorage).forEach(k => { if (k.startsWith(SINGGAH_PREFIX)) n += (localStorage.getItem(k) || '').length; }); } catch (e) {}
+    return n;
+  };
+
+  const keJson = (docs) => {
+    let aman = true;
+    const teks = JSON.stringify({ t: Date.now(), d: docs }, function (k, v) {
+      const asli = this[k];
+      if (asli instanceof fs.Timestamp) return { __ts: [asli.seconds, asli.nanoseconds] };
+      if (asli instanceof fs.DocumentReference || asli instanceof fs.GeoPoint || asli instanceof fs.Bytes) aman = false;
+      return v;
+    });
+    return aman ? teks : null;
+  };
+  const dariJson = teks => JSON.parse(teks, (k, v) =>
+    (v && Array.isArray(v.__ts)) ? new fs.Timestamp(v.__ts[0], v.__ts[1]) : v);
+
+  /* Bentuk minimum QuerySnapshot yang dipakai modul-modul aplikasi ini. */
+  const tiruanSnap = (ref, pasangan) => {
+    const docs = pasangan.map(([id, data]) => ({
+      id, ref: fs.doc(ref, id), exists: () => true, data: () => data
+    }));
+    return { docs, size: docs.length, empty: !docs.length, forEach: f => docs.forEach(f), fromCache: true };
+  };
+
+  const getDocs = async (ref) => {
+    const path = ref && ref.type === 'collection' ? ref.path : null;
+    if (!bolehSinggah(path)) return fs.getDocs(ref);
+    try {
+      const simpan = dariJson(localStorage.getItem(kunci(path)) || 'null');
+      if (simpan && Date.now() - simpan.t < SINGGAH_MS) return tiruanSnap(ref, simpan.d);
+    } catch (e) { lupakan(path); }
+
+    const snap = await fs.getDocs(ref);
+    const teks = keJson(snap.docs.map(d => [d.id, d.data()]));
+    lupakan(path);
+    if (teks && terpakai() + teks.length <= SINGGAH_MAKS_HURUF) {
+      try { localStorage.setItem(kunci(path), teks); }
+      catch (e) { lupakan(path); }   // localStorage penuh: baca langsung saja tiap kali
+    }
+    return snap;
+  };
+
+  const lupakanInduk = ref => { if (ref && ref.parent) lupakan(ref.parent.path); };
+  const setelahTulis = (fn, ambilRef) => async (...a) => { const r = await fn(...a); lupakanInduk(ambilRef(a)); return r; };
+
+  return {
+    ...fs,
+    getDocs,
+    setDoc: setelahTulis(fs.setDoc, a => a[0]),
+    updateDoc: setelahTulis(fs.updateDoc, a => a[0]),
+    deleteDoc: setelahTulis(fs.deleteDoc, a => a[0]),
+    addDoc: async (col, data) => { const r = await fs.addDoc(col, data); lupakan(col.path); return r; },
+    runTransaction: async (...a) => { const r = await fs.runTransaction(...a); lupakanSemua(); return r; },
+    writeBatch: (...a) => {
+      const b = fs.writeBatch(...a);
+      const commit = b.commit.bind(b);
+      b.commit = async () => { const r = await commit(); lupakanSemua(); return r; };
+      return b;
+    },
+    lupakanSinggahan: lupakanSemua
+  };
+}
+
+/* Semua tombol "Muat ulang" berarti minta data terbaru dari server. */
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (b && /^\s*Muat ulang/.test(b.textContent) && store.fs && store.fs.lupakanSinggahan) store.fs.lupakanSinggahan();
+}, true);
+
 const store = {
   mode: 'lokal',
   db: null, fs: null, uid: null,
@@ -1397,7 +1488,7 @@ const store = {
       const auth = authMod.getAuth(app);
       this.authMod = authMod;
       this.auth = auth;
-      this.fs = fsMod;
+      this.fs = singgahFirestore(fsMod, () => this.uid);
       this.db = fsMod.getFirestore(app);
       this.mode = 'firebase';
       /* Tunggu laporan status sesi yang pertama: Firebase memulihkan sesi
@@ -1576,7 +1667,7 @@ const store = {
   },
 
   async keluarAkun() {
-    if (this.mode === 'firebase') await this.authMod.signOut(this.auth);
+    if (this.mode === 'firebase') { this.fs.lupakanSinggahan(); await this.authMod.signOut(this.auth); }
     this.user = null; this.uid = null; this.cacheHasil = null;
   },
 
@@ -1676,12 +1767,18 @@ const store = {
     this.cacheHasil = null;
   },
 
+  /** Hanya admin yang diizinkan rules membaca koleksi `peserta`; satu dokumen cukup untuk tahu. */
+  async bolehBacaPeserta() {
+    const { collection, query, limit, getDocs } = this.fs;
+    await getDocs(query(collection(this.db, 'peserta'), limit(1)));
+  },
+
   /** Daftar seluruh peserta terdaftar — hanya untuk admin.
       Rules membatasi baca koleksi ini, jadi pemanggil wajib menangani galat. */
   async semuaPeserta() {
     if (this.mode === 'firebase') {
-      const { collection, query, limit, getDocs } = this.fs;
-      const snap = await getDocs(query(collection(this.db, 'peserta'), limit(2000)));
+      const { collection, getDocs } = this.fs;
+      const snap = await getDocs(collection(this.db, 'peserta'));
       /* Dokumen sesi masuk-dengan-nama hanya penaut ke akun asli, bukan peserta baru. */
       return snap.docs.map(d => ({ pid: d.id, ...d.data() })).filter(p => !p.akunAsal);
     }
@@ -1695,8 +1792,8 @@ const store = {
     try {
       let rows;
       if (this.mode === 'firebase') {
-        const { collection, query, limit, getDocs } = this.fs;
-        const snap = await getDocs(query(collection(this.db, 'hasil'), limit(1000)));
+        const { collection, getDocs } = this.fs;
+        const snap = await getDocs(collection(this.db, 'hasil'));
         rows = snap.docs.map(d => d.data());
       } else {
         rows = Object.values(this.lokal.hasil);
@@ -2329,7 +2426,7 @@ const idnyaPfid = email => /jalan/i.test(String(email || '').split('@')[0]);
     itu hanya dipakai pendaftaran petugas. */
 async function iniAdmin(email) {
   if (emailIniPfid(email) || store.mode !== 'firebase') return false;
-  try { await store.semuaPeserta(); return true; }
+  try { await store.bolehBacaPeserta(); return true; }
   catch (e) { return false; }
 }
 
@@ -3293,7 +3390,7 @@ async function doAdminLogin(e) {
       /* Kelayakan admin ditentukan oleh firestore.rules: hanya email yang
          terdaftar di sana yang boleh membaca koleksi `peserta`. */
       try {
-        await store.semuaPeserta();
+        await store.bolehBacaPeserta();
       } catch (ce) {
         await store.keluarAkun();
         throw Object.assign(new Error('bukan-admin'), { code: 'bukan-admin' });
