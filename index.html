@@ -1461,6 +1461,39 @@ document.addEventListener('click', e => {
   if (b && /^\s*Muat ulang/.test(b.textContent) && store.fs && store.fs.lupakanSinggahan) store.fs.lupakanSinggahan();
 }, true);
 
+/* Tab yang dibiarkan terbuka tetap menjalankan versi lama. ETag index.html berubah tiap
+   deploy; tampilan yang hanya dibaca dimuat ulang, yang mungkin sedang diisi diberi tahu. */
+const VIEW_AMAN_DIMUAT = ['landing', 'login', 'adminlogin', 'dashboard', 'result', 'rank', 'compare', 'arsip'];
+const versiBaru = {
+  etag: null,
+  async cek() {
+    if (!/^https?:$/.test(location.protocol) || document.getElementById('bannerVersi')) return;
+    let tag;
+    try { tag = (await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' })).headers.get('etag'); }
+    catch (e) { return; }
+    if (!tag) return;
+    if (!this.etag) { this.etag = tag; return; }
+    if (tag !== this.etag) this.terapkan();
+  },
+  terapkan() {
+    const tampil = document.querySelector('[data-view]:not(.hidden)');
+    const view = tampil ? tampil.id.replace('view-', '') : 'landing';
+    const mengetik = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (VIEW_AMAN_DIMUAT.includes(view) && !Q && !mengetik) { location.reload(); return; }
+    const b = document.createElement('div');
+    b.id = 'bannerVersi';
+    b.setAttribute('role', 'status');
+    b.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px);padding:12px 12px 12px 20px;border-radius:20px;background:#17181b;border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.85);font-size:14px;';
+    b.innerHTML = '<span>Ada versi baru MonevDAK. Selesaikan atau simpan isian Anda, lalu muat ulang.</span>'
+      + '<button type="button" style="border-radius:999px;background:#fff;color:#000;font-weight:500;font-size:13px;padding:8px 18px;">Muat ulang halaman</button>';
+    b.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(b);
+  }
+};
+versiBaru.cek();
+setInterval(() => versiBaru.cek(), 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) versiBaru.cek(); });
+
 const store = {
   mode: 'lokal',
   db: null, fs: null, uid: null,
