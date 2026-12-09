@@ -36,16 +36,30 @@ const CDN_PIZZIP  = 'https://unpkg.com/pizzip@3.2.0/dist/pizzip.min.js';
 const CDN_DOCXTPL = 'https://unpkg.com/docxtemplater@3.66.7/build/docxtemplater.js';
 const CDN_MAMMOTH = 'https://unpkg.com/mammoth@1.11.0/mammoth.browser.min.js';
 
-/* Baris tabel Informasi Umum, urutan sama dengan template. Empat yang
-   pertama ada di berita acara TW II (lp, jp, lb, jb) dan diisi awal dari sana. */
+/* Baris tabel Informasi Umum. Ruas jalan enam baris; empat yang pertama ada
+   di berita acara TW II (lp, jp, lb, jb) dan diisi awal dari sana. `cetak`
+   adalah tulisan di berkas Word: template mencetak label dari sini ({l0}..{l6}). */
 const UMUM = [
-  { k: 'lp', label: 'Lebar perkerasan jalan (di luar bahu)' },
-  { k: 'jp', label: 'Jenis perkerasan' },
-  { k: 'lb', label: 'Lebar bahu jalan' },
-  { k: 'jb', label: 'Jenis bahu jalan' },
-  { k: 'tb', label: 'Tebal bahu jalan' },
-  { k: 'mk', label: 'Marka' }
+  { k: 'lp', label: 'Lebar perkerasan jalan (di luar bahu)', cetak: 'Lebar Perkerasan Jalan (Diluar Bahu)' },
+  { k: 'jp', label: 'Jenis perkerasan', cetak: 'Jenis Perkerasan' },
+  { k: 'lb', label: 'Lebar bahu jalan', cetak: 'Lebar bahu Jalan' },
+  { k: 'jb', label: 'Jenis bahu jalan', cetak: 'Jenis Bahu Jalan' },
+  { k: 'tb', label: 'Tebal bahu jalan', cetak: 'Tebal Bahu Jalan' },
+  { k: 'mk', label: 'Marka', cetak: 'Marka' }
 ];
+/* Paket jembatan tujuh baris; baris ketujuh template hanya tercetak untuknya. */
+const JEMBATAN = [
+  { k: 'te', label: 'Target efektif', cetak: 'Target Efektif' },
+  { k: 'bj', label: 'Bentang jembatan', cetak: 'Bentang Jembatan' },
+  { k: 'tj', label: 'Tipe jembatan', cetak: 'Tipe Jembatan' },
+  { k: 'ta', label: 'Tipe abutmen', cetak: 'Tipe Abutmen' },
+  { k: 'tf', label: 'Tipe pondasi', cetak: 'Tipe Pondasi' },
+  { k: 'tl', label: 'Tipe lantai jembatan', cetak: 'Tipe Lantai Jembatan' },
+  { k: 'lj', label: 'Lebar jembatan', cetak: 'Lebar Jembatan' }
+];
+/** Paket jembatan dikenali dari rincian penanganannya ("Penggantian Jembatan"). */
+const jembatan = r => /jembatan/i.test(String((r && r.rin) || ''));
+const itemUmum = jbt => jbt ? JEMBATAN : UMUM;
 const KOLOM_UMUM = [['E', 'Eksisting'], ['R', 'Rencana'], ['S', 'Realisasi'], ['K', 'Keterangan']];
 const KES = ['Ruas dalam RK', 'DED', 'Jenis penanganan', 'Target penanganan', 'Bahu', 'Marka'];
 
@@ -285,7 +299,8 @@ function terapkanTw2(kunci, w, tw2, timpa) {
   const cocok = [];
   w.umum.forEach(u => {
     const r = ruas.find(x => x.id === u.id);
-    const lama = r && cocokRuas(r, umum2, ruas.length === 1);
+    /* Informasi umum TW II berisi item jalan; paket jembatan diisi sendiri. */
+    const lama = r && !jembatan(r) && cocokRuas(r, umum2, ruas.length === 1);
     if (!lama) return;
     cocok.push(u.nama);
     UMUM.forEach(({ k }) => kolom.forEach(([s]) => {
@@ -309,8 +324,9 @@ function terapkanTw2(kunci, w, tw2, timpa) {
     rakor (assets/urai-kertas-kerja.js). Isian yang sudah ada tidak ditimpa.
     Mengembalikan banyaknya kotak yang terisi. */
 function isiDariKertasKerja(o, r) {
-  if (!window.uraiKertasKerja || !r || !r.kk || !r.kk.ket) return 0;
-  const hasil = window.uraiKertasKerja(r.kk.ket);
+  const urai = jembatan(r) ? window.uraiJembatan : window.uraiKertasKerja;
+  if (!urai || !r || !r.kk || !r.kk.ket) return 0;
+  const hasil = urai(r.kk.ket);
   let n = 0;
   Object.entries(hasil).forEach(([k, v]) => {
     if (v && !String(o[k] || '').trim()) { o[k] = v; n++; }
@@ -356,7 +372,7 @@ function drafBaru(kunci, tw2, catatSumber) {
 
   const umum = h.ruas.map(({ r }) => {
     const o = { id: r.id, nama: r.nama };
-    UMUM.forEach(({ k }) => KOLOM_UMUM.forEach(([s]) => { o[k + s] = ''; }));
+    itemUmum(jembatan(r)).forEach(({ k }) => KOLOM_UMUM.forEach(([s]) => { o[k + s] = ''; }));
     return o;
   });
 
@@ -437,7 +453,7 @@ function dataDokumen(kunci, w) {
       const a = per(x.id);
       return { ...x, nama: a.r.nama, fisik: a.fisik, keu: a.keu };
     }),
-    umum: w.umum.filter(x => per(x.id)).map(x => ({ ...x, nama: per(x.id).r.nama })),
+    umum: w.umum.filter(x => per(x.id)).map(x => ({ ...x, nama: per(x.id).r.nama, jbt: jembatan(per(x.id).r) })),
     /* Kesesuaian sama dengan isian "Kesesuaian item" di halaman verifikasi
        V1: hasil verifikasinya, atau isian awal dari verifikasi TW III. */
     kesimpulan: h.ruas.map(a => ({
@@ -460,9 +476,15 @@ function isiTemplate(x) {
     notulis1: x.notulis1,
     notulis2: x.notulis2,
     progres: x.progres.map(p => ({ nama: p.nama, input: strip(p.input), output: strip(p.output), fisik: angka(p.fisik), keu: angka(p.keu) })),
+    /* Slot template: label l0..l6 dan isian s0E..s6K. Ruas jalan memakai
+       enam slot; baris ketujuh hanya tercetak bila baris7 benar (jembatan). */
     umum: x.umum.map(u => {
-      const o = { nama: u.nama };
-      UMUM.forEach(({ k }) => KOLOM_UMUM.forEach(([s]) => { o[k + s] = strip(u[k + s]); }));
+      const item = itemUmum(u.jbt);
+      const o = { nama: u.nama, baris7: item.length > 6 };
+      item.forEach(({ k, cetak }, i) => {
+        o['l' + i] = cetak;
+        KOLOM_UMUM.forEach(([s]) => { o['s' + i + s] = strip(u[k + s]); });
+      });
       return o;
     }),
     kesimpulan: x.kesimpulan.map(k => {
@@ -781,7 +803,7 @@ function renderEditor() {
             </div>
             <p class="mt-1 whitespace-pre-line text-[12.5px] leading-[1.6] text-white/75">${aman(ket.trim())}</p>
           </div>` : ''}
-          <div class="mt-2 space-y-2">${UMUM.map(({ k, label }) => `
+          <div class="mt-2 space-y-2">${itemUmum(u.jbt).map(({ k, label }) => `
             <fieldset class="grid gap-2 rounded-2xl bg-white/[.035] p-3 md:grid-cols-[180px,1fr,1fr,1fr,1fr]">
               <legend class="sr-only">${label}</legend>
               <p class="self-center text-[12.5px] text-white/75" aria-hidden="true">${label}</p>

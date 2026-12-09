@@ -10,7 +10,9 @@ disentuh. Jalankan ulang bila contoh dari pusat berubah.
 Penanda yang dipakai assets/berita-acara-tw4.js:
   hariTanggal, daerah, notulis1, notulis2
   progres[]      nama, input, output, fisik, keu
-  umum[]         nama, lpE lpR lpS lpK, jpE.., lbE.., jbE.., tbE.., mkE..
+  umum[]         nama, l0..l6 (label baris), s0E s0R s0S s0K .. s6K, baris7
+                 (jalan enam baris; baris ketujuh hanya tercetak bila baris7
+                 benar, yaitu paket jembatan)
   kesimpulan[]   nama, k0..k5 (kesesuaian), c0..c5 (keterangan)   (100%)
   masalah[]      no, masalah, tl, tuntas, tidakTuntas            (bermasalah)
   catatan[]      satu butir per paragraf bernomor
@@ -24,7 +26,6 @@ from xml.etree import ElementTree as ET
 
 AKAR = Path(__file__).resolve().parent.parent
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
-UMUM = ['lp', 'jp', 'lb', 'jb', 'tb', 'mk']   # urutan baris tabel Informasi Umum
 
 # Gambar tanda tangan 2:1, lebar 1,45 inci (muat di kolom notulis 2410 twip).
 TTD_CX, TTD_CY = 1325880, 662940
@@ -82,6 +83,32 @@ def sel(tr):
     return tr.findall(W + 'tc')
 
 
+W14 = '{http://schemas.microsoft.com/office/word/2010/wordml}'
+
+
+def isi_umum(tbl):
+    """Informasi Umum: label dan isian per slot, kolom pertama digabung.
+    Enam baris contoh (jalan) ditambah satu baris salinan untuk item ketujuh
+    paket jembatan, dibungkus {#baris7} sehingga hilang pada ruas jalan."""
+    rows = tbl.findall(W + 'tr')[1:7]
+    for i, tr in enumerate(rows):
+        c = sel(tr)
+        if i == 0:
+            isi_sel(c[0], '{#umum}{nama}')
+        isi_sel(c[1], '{l%d}' % i)
+        for j, s in enumerate('ERSK'):
+            isi_sel(c[2 + j], '{s%d%s}' % (i, s))
+    baru = copy.deepcopy(rows[5])
+    for p in baru.iter(W + 'p'):
+        for a in (W14 + 'paraId', W14 + 'textId'):
+            p.attrib.pop(a, None)
+    c = sel(baru)
+    isi_sel(c[1], '{#baris7}{l6}')
+    for j, s in enumerate('ERSK'):
+        isi_sel(c[2 + j], '{s6%s}' % s + ('{/baris7}{/umum}' if s == 'K' else ''))
+    tbl.insert(list(tbl).index(rows[5]) + 1, baru)
+
+
 def ubah(dok, jenis):
     body = dok.find(W + 'body')
     tabel = body.findall(W + 'tbl')
@@ -99,17 +126,7 @@ def ubah(dok, jenis):
     for c, v in zip(sel(baris), ['{#progres}{nama}', '{input}', '{output}', '{fisik}', '{keu}{/progres}']):
         isi_sel(c, v)
 
-    # Informasi Umum: enam baris item per ruas, kolom pertama digabung
-    rows = tabel[2].findall(W + 'tr')[1:7]
-    for i, (tr, k) in enumerate(zip(rows, UMUM)):
-        c = sel(tr)
-        if i == 0:
-            isi_sel(c[0], '{#umum}{nama}')
-        akhir = '{/umum}' if i == 5 else ''
-        isi_sel(c[2], '{' + k + 'E}')
-        isi_sel(c[3], '{' + k + 'R}')
-        isi_sel(c[4], '{' + k + 'S}')
-        isi_sel(c[5], '{' + k + 'K}' + akhir)
+    isi_umum(tabel[2])
 
     if jenis == '100':
         # Kesimpulan: kesesuaian enam item per ruas
@@ -167,16 +184,9 @@ def ubah(dok, jenis):
 def bangun(sumber, tujuan, jenis):
     with zipfile.ZipFile(sumber) as z:
         asli = z.read('word/document.xml').decode('utf-8')
-        # ElementTree membuang deklarasi namespace yang tak terpakai, padahal
-        # mc:Ignorable merujuknya. Tag pembuka aslinya dipasang kembali.
-        for p, u in re.findall(r'xmlns:(\w+)="([^"]+)"', asli[:6000]):
-            ET.register_namespace(p, u)
-        dok = ET.fromstring(asli.encode('utf-8'))
+        dok = baca_dok(asli)
         ubah(dok, jenis)
-        baru = ET.tostring(dok, encoding='unicode')
-        pembuka = re.match(r'<w:document[^>]*>', asli[asli.index('<w:document'):]).group(0)
-        baru = re.sub(r'^<w:document[^>]*>', pembuka, baru, count=1)
-        baru = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + baru
+        baru = tulis_dok(asli, dok)
         rels = z.read('word/_rels/document.xml.rels').decode('utf-8')
         tambahan = ''.join(
             f'<Relationship Id="rIdTtd{n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/ttd{n}.png"/>'
@@ -196,8 +206,46 @@ def bangun(sumber, tujuan, jenis):
     print('ditulis', tujuan)
 
 
+def baca_dok(asli):
+    # ElementTree membuang deklarasi namespace yang tak terpakai, padahal
+    # mc:Ignorable merujuknya. Tag pembuka aslinya dipasang kembali.
+    for p, u in re.findall(r'xmlns:(\w+)="([^"]+)"', asli[:6000]):
+        ET.register_namespace(p, u)
+    return ET.fromstring(asli.encode('utf-8'))
+
+
+def tulis_dok(asli, dok):
+    baru = ET.tostring(dok, encoding='unicode')
+    pembuka = re.match(r'<w:document[^>]*>', asli[asli.index('<w:document'):]).group(0)
+    baru = re.sub(r'^<w:document[^>]*>', pembuka, baru, count=1)
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + baru
+
+
+def tambal(berkas):
+    """Ganti tabel Informasi Umum template yang sudah jadi ke bentuk slot
+    (tanpa contoh asli dari pusat). Template yang sudah berslot dilewati."""
+    with zipfile.ZipFile(berkas) as z:
+        isi = {i.filename: (i, z.read(i.filename)) for i in z.infolist()}
+    asli = isi['word/document.xml'][1].decode('utf-8')
+    if '{l0}' in asli:
+        print('sudah berslot', berkas)
+        return
+    dok = baca_dok(asli)
+    tbl = next(t for t in dok.find(W + 'body').findall(W + 'tbl') if '{#umum}' in teks(t))
+    isi_umum(tbl)
+    with zipfile.ZipFile(berkas, 'w', zipfile.ZIP_DEFLATED) as keluar:
+        for nama, (info, data) in isi.items():
+            keluar.writestr(info, tulis_dok(asli, dok).encode('utf-8') if nama == 'word/document.xml' else data)
+    print('ditambal', berkas)
+
+
 if __name__ == '__main__':
+    if sys.argv[1:] == ['--tambal']:
+        for jenis in ('100', 'masalah'):
+            tambal(AKAR / 'assets' / f'ba-tw4-{jenis}.docx')
+        sys.exit()
     if len(sys.argv) < 3:
-        sys.exit('pakai: build-ba-tw4-template.py <contoh 100%.docx> <contoh bermasalah.docx>')
+        sys.exit('pakai: build-ba-tw4-template.py <contoh 100%.docx> <contoh bermasalah.docx>\n'
+                 '       build-ba-tw4-template.py --tambal   (template yang ada, tabel Informasi Umum saja)')
     bangun(sys.argv[1], AKAR / 'assets' / 'ba-tw4-100.docx', '100')
     bangun(sys.argv[2], AKAR / 'assets' / 'ba-tw4-masalah.docx', 'masalah')

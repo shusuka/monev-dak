@@ -178,5 +178,66 @@ function uraiKertasKerja(teks) {
   return o;
 }
 
+/* ── paket jembatan ─────────────────────────────────────────────────
+   Keterangan paket jembatan ditulis per item, mis.
+     "Tipe Jembatan = Eksisting Gelagar Beton -> Gelagar Beton; Bentang 12 meter"
+     "Target Efektif : 14,6 m\nTipe Abutmen : Dinding Penuh (Beton Bertulang)"
+     "Tipe Lantai Jembatan :\n- Ekstisting : Kayu\n- Rencana : Beton Bertulang"
+   uraiJembatan(teks) mengembalikan kunci item jembatan berita acara TW IV:
+     te target efektif, bj bentang, tj tipe jembatan, ta tipe abutmen,
+     tf tipe pondasi, tl tipe lantai, lj lebar   (akhiran E eksisting, R rencana) */
+const J_EKS = /\be[kx]s\w*ting\b/i;
+const J_REN = /\bren\w*\b/i;
+const J_ITEM = [
+  ['te', /^target\s+efektif\b/i],
+  ['bj', /^bentang\b(?:\s+(?:jembatan|jmbt|jembt)\b\.?)?/i],
+  ['tj', /^(?:tipe\s+(?:jembatan|jmbt|jembt)\b\.?|(?:jembatan|jmbt)\b(?=\s*[:=])|bangunan\s+atas\b)/i],
+  ['ta', /^(?:tipe\s+)?abut\w*/i],
+  ['tf', /^(?:tipe\s+)?p[o]n?dasi\b(?=\s*[:=]|\s+\w)/i],
+  ['tl', /^(?:tipe\s+)?lantai\b(?:\s+(?:jembatan|jmbt|jembt)\b\.?)?/i],
+  ['lj', /^lebar\b(?:\s+j*(?:jembatan|jmbt|jembt)\b\.?)?/i]
+];
+const J_UKURAN = new Set(['te', 'bj', 'lj']);
+
+function uraiJembatan(teks) {
+  const o = {};
+  const bersih = v => String(v || '').replace(/^[\s:=.\-]+|[\s:=,;.\-]+$/g, '')
+    .replace(/^\(([^()]*)\)$/, '$1').replace(/\s+/g, ' ').trim();
+  const set = (k, v) => {
+    v = bersih(v);
+    if (J_UKURAN.has(k.slice(0, 2))) {
+      /* Satuan kadang tidak ditulis ("Lebar Jmbt : 6,30"); keterangan dalam
+         kurung ikut, kecuali rincian biaya "(Rp. ...)". */
+      const m = /(\d+(?:[.,]\d+)?)\s*(?:m|meter)?\b(\s*\([^)]*\))?/i.exec(v);
+      v = m ? m[1] + ' m' + (m[2] && !/rp/i.test(m[2]) ? m[2] : '') : '';
+    }
+    if (v && v !== '-' && v.length <= 160 && !o[k]) o[k] = besarAwal(v);
+  };
+  /* "Eksisting X -> Y", "Eksisting (X) -> Rencana (Y)", "X > Y", atau satu nilai (rencana). */
+  const isi = (k, v) => {
+    const p = String(v).split(/\s*(?:-{1,2}>|→|➔|=>|\s>\s)\s*/);
+    if (p.length > 1) {
+      set(k + 'E', p[0].replace(J_EKS, ''));
+      set(k + 'R', p.slice(1).join(' ').replace(J_REN, ''));
+    } else if (J_EKS.test(v) && !J_REN.test(v)) set(k + 'E', v.replace(J_EKS, ''));
+    else set(k + 'R', v.replace(J_REN, ''));
+  };
+
+  let kini = '';   // item terakhir, untuk baris "- Eksisting : ..." / "- Rencana : ..." di bawahnya
+  String(teks || '').split(/\s*(?:\n|;|,\s*(?=(?:bentang|lebar)\b))\s*/i).forEach(baris => {
+    const s = baris.replace(/\t/g, ' ').trim();
+    if (!s) return;
+    const sub = /^-\s*(e[kx]s\w*ting|ren\w*)\s*[:=]?\s*(.*)$/i.exec(s);
+    if (sub && kini) { set(kini + (J_EKS.test(sub[1]) ? 'E' : 'R'), sub[2]); return; }
+    const item = J_ITEM.find(([, re]) => re.test(s));
+    if (!item) { kini = ''; return; }
+    kini = item[0];
+    const sisa = s.replace(item[1], '').replace(/^\s*[.:=]+\s*/, '');
+    if (sisa.trim()) isi(kini, sisa);
+  });
+  return o;
+}
+
 window.uraiKertasKerja = uraiKertasKerja;
+window.uraiJembatan = uraiJembatan;
 })();
